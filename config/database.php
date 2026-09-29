@@ -57,8 +57,12 @@ return [
             'collation' => env('DB_COLLATION', 'utf8mb4_unicode_ci'),
             'prefix' => '',
             'prefix_indexes' => true,
+            // strict : une valeur invalide (ENUM inconnu, texte trop long...) doit
+            // lever une erreur, jamais être enregistrée vide ou tronquée en silence.
             'strict' => true,
-            'engine' => null,
+            // InnoDB forcé : MySQL de WAMP crée les tables en MyISAM par défaut
+            // (pas de clés étrangères ni de transactions, index limités à 1000 octets).
+            'engine' => env('DB_ENGINE', 'InnoDB'),
             'options' => extension_loaded('pdo_mysql') ? array_filter([
                 (PHP_VERSION_ID >= 80500 ? Mysql::ATTR_SSL_CA : PDO::MYSQL_ATTR_SSL_CA) => env('MYSQL_ATTR_SSL_CA'),
             ]) : [],
