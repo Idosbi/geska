@@ -18,12 +18,8 @@
                     @include('profile.partials.update-password-form')
                 </div>
             </div>
-
-            <div class="p-4 sm:p-8 bg-white shadow sm:rounded-lg">
-                <div class="max-w-xl">
-                    @include('profile.partials.delete-user-form')
-                </div>
-            </div>
+            {{-- Pas de suppression immédiate du compte : elle se fait par une
+                 demande validée par l'admin (docs/regles-et-parcours.md, section 11) --}}
         </div>
     </div>
 </x-app-layout>

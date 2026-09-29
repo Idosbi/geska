@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\NotifyChannel;
 use App\Enums\Role;
+use App\Support\Phone;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -84,6 +85,25 @@ class User extends Authenticatable
             Role::Admin => 'Administrateur',
             default => trim("{$this->first_name} {$this->last_name}"),
         });
+    }
+
+    /** Téléphone toujours enregistré normalisé (+226XXXXXXXX) : sert d'identifiant de connexion */
+    protected function phone(): Attribute
+    {
+        return Attribute::set(fn (?string $value) => Phone::normalize($value));
+    }
+
+    /**
+     * Espace d'accueil du compte après connexion (nom de route). Chaque
+     * espace est protégé par le middleware `role`.
+     */
+    public function homeRoute(): string
+    {
+        return match ($this->role) {
+            Role::Authority => 'authority.home',
+            Role::Admin => 'admin.home',
+            default => 'citizen.home',
+        };
     }
 
     /** Initiales pour l'avatar par défaut (ex. "TL") */

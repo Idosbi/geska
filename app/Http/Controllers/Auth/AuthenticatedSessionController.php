@@ -28,7 +28,8 @@ class AuthenticatedSessionController extends Controller
 
         $request->session()->regenerate();
 
-        return redirect()->intended(route('dashboard', absolute: false));
+        // Vers la page demandée avant la connexion, sinon l'espace du rôle
+        return redirect()->intended(route($request->user()->homeRoute(), absolute: false));
     }
 
     /**

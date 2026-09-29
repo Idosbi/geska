@@ -7,57 +7,77 @@ use App\Models\User;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
+/**
+ * Mot de passe oublié, étape 2 : saisie du code reçu par email et du
+ * nouveau mot de passe. 5 essais par code, pour qu'un code à 6 chiffres
+ * ne puisse pas être deviné par essais successifs.
+ */
 class NewPasswordController extends Controller
 {
-    /**
-     * Display the password reset view.
-     */
+    private const MAX_ATTEMPTS = 5;
+
+    public static function attemptsKey(string $email): string
+    {
+        return 'reset-code:'.Str::lower($email);
+    }
+
     public function create(Request $request): View
     {
-        return view('auth.reset-password', ['request' => $request]);
+        return view('auth.reset-password', ['email' => $request->query('email', '')]);
     }
 
     /**
-     * Handle an incoming new password request.
-     *
      * @throws ValidationException
      */
     public function store(Request $request): RedirectResponse
     {
         $request->validate([
-            'token' => ['required'],
             'email' => ['required', 'email'],
+            'code' => ['required', 'digits:6'],
             'password' => ['required', 'confirmed', Rules\Password::defaults()],
         ]);
 
-        // Here we will attempt to reset the user's password. If it is successful we
-        // will update the password on an actual user model and persist it to the
-        // database. Otherwise we will parse the error and return the response.
-        $status = Password::reset(
-            $request->only('email', 'password', 'password_confirmation', 'token'),
-            function (User $user) use ($request) {
-                $user->forceFill([
-                    'password' => Hash::make($request->password),
-                    'remember_token' => Str::random(60),
-                ])->save();
+        $email = Str::lower($request->string('email')->value());
+        $attemptsKey = self::attemptsKey($email);
 
-                event(new PasswordReset($user));
-            }
-        );
+        if (RateLimiter::tooManyAttempts($attemptsKey, self::MAX_ATTEMPTS)) {
+            throw ValidationException::withMessages([
+                'code' => 'Trop d\'essais. Demandez un nouveau code.',
+            ]);
+        }
 
-        // If the password was successfully reset, we will redirect the user back to
-        // the application's home authenticated view. If there is an error we can
-        // redirect them back to where they came from with their error message.
-        return $status == Password::PASSWORD_RESET
-                    ? redirect()->route('login')->with('status', __($status))
-                    : back()->withInput($request->only('email'))
-                        ->withErrors(['email' => __($status)]);
+        $record = DB::table('password_reset_tokens')->where('email', $email)->first();
+        $expired = ! $record
+            || Carbon::parse($record->created_at)->addMinutes(PasswordResetLinkController::CODE_TTL_MINUTES)->isPast();
+        $user = User::where('email', $email)->first();
+
+        if ($expired || ! $user || ! Hash::check($request->string('code')->value(), $record->token)) {
+            RateLimiter::hit($attemptsKey, PasswordResetLinkController::CODE_TTL_MINUTES * 60);
+
+            throw ValidationException::withMessages([
+                'code' => 'Code invalide ou expiré.',
+            ]);
+        }
+
+        $user->forceFill([
+            'password' => $request->string('password')->value(),
+            'remember_token' => Str::random(60),
+        ])->save();
+
+        DB::table('password_reset_tokens')->where('email', $email)->delete();
+        RateLimiter::clear($attemptsKey);
+
+        event(new PasswordReset($user));
+
+        return redirect()->route('login')->with('status', 'Votre mot de passe a été réinitialisé. Vous pouvez vous connecter.');
     }
 }

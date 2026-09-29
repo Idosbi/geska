@@ -4,13 +4,13 @@ use App\Enums\Role;
 use App\Models\User;
 
 test('registration screen can be rendered', function () {
-    $response = $this->get('/register');
+    $response = $this->get('/inscription');
 
     $response->assertStatus(200);
 });
 
 test('new users can register', function () {
-    $response = $this->post('/register', [
+    $response = $this->post('/inscription', [
         'first_name' => 'Awa',
         'last_name' => 'Ouédraogo',
         'city' => 'Ouagadougou',
@@ -22,7 +22,7 @@ test('new users can register', function () {
     ]);
 
     $this->assertAuthenticated();
-    $response->assertRedirect(route('dashboard', absolute: false));
+    $response->assertRedirect(route('citizen.home', absolute: false));
 
     // Toujours un citoyen : le rôle n'est jamais fourni par le formulaire
     $user = User::where('email', 'test@example.com')->first();
@@ -31,8 +31,22 @@ test('new users can register', function () {
         ->and($user->phone_is_whatsapp)->toBeTrue();
 });
 
+test("le numéro est enregistré normalisé et ne peut servir qu'à un compte", function () {
+    $payload = [
+        'first_name' => 'Awa', 'last_name' => 'Ouédraogo', 'city' => 'Ouagadougou',
+        'password' => 'password', 'password_confirmation' => 'password',
+    ];
+
+    $this->post('/inscription', [...$payload, 'phone' => '70 00 00 09', 'email' => 'un@example.com']);
+    expect(User::where('email', 'un@example.com')->value('phone'))->toBe('+22670000009');
+    auth()->logout();
+
+    $this->post('/inscription', [...$payload, 'phone' => '+226 70-00-00-09', 'email' => 'deux@example.com'])
+        ->assertSessionHasErrors(['phone' => 'Un compte existe déjà avec ce numéro.']);
+});
+
 test('the role cannot be chosen at registration', function () {
-    $this->post('/register', [
+    $this->post('/inscription', [
         'first_name' => 'Faux',
         'last_name' => 'Admin',
         'city' => 'Ouagadougou',
@@ -47,7 +61,7 @@ test('the role cannot be chosen at registration', function () {
 });
 
 test('the city must be one of the Burkina Faso regional capitals', function () {
-    $this->post('/register', [
+    $this->post('/inscription', [
         'first_name' => 'Awa',
         'last_name' => 'Ouédraogo',
         'city' => 'Paris',

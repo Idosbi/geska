@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\Phone;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -33,6 +34,9 @@ class RegisteredUserController extends Controller
     {
         // Inscription citoyen (docs/regles-et-parcours.md, section 11). Le rôle
         // n'est jamais fourni par le formulaire : citoyen par défaut.
+        // Numéro normalisé avant la vérification d'unicité (+226XXXXXXXX).
+        $request->merge(['phone' => Phone::normalize($request->input('phone'))]);
+
         $request->validate([
             'first_name' => ['required', 'string', 'max:100'],
             'last_name' => ['required', 'string', 'max:100'],
@@ -57,6 +61,6 @@ class RegisteredUserController extends Controller
 
         Auth::login($user);
 
-        return redirect(route('dashboard', absolute: false));
+        return redirect(route($user->homeRoute(), absolute: false));
     }
 }

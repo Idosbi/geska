@@ -1,8 +1,10 @@
 <?php
 
+use App\Http\Middleware\EnsureRole;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Request;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -11,7 +13,14 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        //
+        // Réserve un espace à un rôle : ->middleware(['auth', 'role:citizen'])
+        $middleware->alias([
+            'role' => EnsureRole::class,
+        ]);
+
+        // Utilisateur déjà connecté qui revient sur /login ou /register :
+        // renvoyé vers l'espace de son rôle
+        $middleware->redirectUsersTo(fn (Request $request) => route($request->user()->homeRoute()));
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         //

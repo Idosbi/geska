@@ -1,8 +1,12 @@
 <x-guest-layout>
-    <form method="POST" action="{{ route('register') }}">
+    <x-slot name="title">Créer un compte</x-slot>
+
+    <h1 class="text-2xl font-bold text-gray-800">Créer un compte</h1>
+    <p class="text-sm text-gray-500 mt-1 mb-6">Déclarez vos objets perdus, trouvés ou qui vous appartiennent.</p>
+
+    <form method="POST" action="{{ route('register') }}" class="space-y-5">
         @csrf
 
-        {{-- Provisoire : formulaire Breeze adapté aux champs GesKa, refait à l'étape "authentification" --}}
         <div class="grid grid-cols-2 gap-4">
             <div>
                 <x-input-label for="last_name" value="Nom" />
@@ -16,9 +20,9 @@
             </div>
         </div>
 
-        <div class="mt-4">
+        <div>
             <x-input-label for="city" value="Ville" />
-            <select id="city" name="city" required class="block mt-1 w-full border-gray-300 rounded-md shadow-sm focus:border-brand-500 focus:ring-brand-500">
+            <select id="city" name="city" required class="block mt-1 w-full border-gray-300 rounded-xl shadow-sm focus:border-brand-500 focus:ring-brand-500">
                 <option value="">Sélectionner</option>
                 @foreach (config('geska.cities') as $city)
                     <option value="{{ $city }}" @selected(old('city') === $city)>{{ $city }}</option>
@@ -27,9 +31,9 @@
             <x-input-error :messages="$errors->get('city')" class="mt-2" />
         </div>
 
-        <div class="mt-4">
+        <div>
             <x-input-label for="phone" value="Téléphone" />
-            <x-text-input id="phone" class="block mt-1 w-full" type="tel" name="phone" :value="old('phone')" required autocomplete="tel" placeholder="+226 XX XX XX XX" />
+            <x-text-input id="phone" class="block mt-1 w-full" type="tel" name="phone" :value="old('phone')" required autocomplete="tel" placeholder="70 00 00 00" />
             <label class="inline-flex items-center gap-2 mt-2 text-sm text-gray-600">
                 <input type="checkbox" name="phone_is_whatsapp" value="1" class="rounded border-gray-300 text-brand-600 focus:ring-brand-500" @checked(old('phone_is_whatsapp'))>
                 Ce numéro est sur WhatsApp
@@ -37,44 +41,29 @@
             <x-input-error :messages="$errors->get('phone')" class="mt-2" />
         </div>
 
-        <!-- Email Address -->
-        <div class="mt-4">
-            <x-input-label for="email" :value="__('Email')" />
-            <x-text-input id="email" class="block mt-1 w-full" type="email" name="email" :value="old('email')" required autocomplete="username" />
+        <div>
+            <x-input-label for="email" value="Adresse email" />
+            <x-text-input id="email" class="block mt-1 w-full" type="email" name="email" :value="old('email')" required autocomplete="email" />
             <x-input-error :messages="$errors->get('email')" class="mt-2" />
         </div>
 
-        <!-- Password -->
-        <div class="mt-4">
-            <x-input-label for="password" :value="__('Password')" />
-
-            <x-text-input id="password" class="block mt-1 w-full"
-                            type="password"
-                            name="password"
-                            required autocomplete="new-password" />
-
+        <div>
+            <x-input-label for="password" value="Mot de passe (8 caractères minimum)" />
+            <x-text-input id="password" class="block mt-1 w-full" type="password" name="password" required autocomplete="new-password" />
             <x-input-error :messages="$errors->get('password')" class="mt-2" />
         </div>
 
-        <!-- Confirm Password -->
-        <div class="mt-4">
-            <x-input-label for="password_confirmation" :value="__('Confirm Password')" />
-
-            <x-text-input id="password_confirmation" class="block mt-1 w-full"
-                            type="password"
-                            name="password_confirmation" required autocomplete="new-password" />
-
+        <div>
+            <x-input-label for="password_confirmation" value="Confirmer le mot de passe" />
+            <x-text-input id="password_confirmation" class="block mt-1 w-full" type="password" name="password_confirmation" required autocomplete="new-password" />
             <x-input-error :messages="$errors->get('password_confirmation')" class="mt-2" />
         </div>
 
-        <div class="flex items-center justify-end mt-4">
-            <a class="underline text-sm text-gray-600 hover:text-gray-900 rounded-md focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500" href="{{ route('login') }}">
-                {{ __('Already registered?') }}
-            </a>
+        <x-primary-button class="w-full">Créer mon compte</x-primary-button>
 
-            <x-primary-button class="ms-4">
-                {{ __('Register') }}
-            </x-primary-button>
-        </div>
+        <p class="text-center text-sm text-gray-600">
+            Déjà inscrit ?
+            <a href="{{ route('login') }}" class="font-medium text-brand-600 hover:underline">Se connecter</a>
+        </p>
     </form>
 </x-guest-layout>
