@@ -1,0 +1,161 @@
+<?php
+
+namespace App\Models;
+
+use App\Enums\Category;
+use App\Enums\DeclarationStatus;
+use App\Enums\DeclarationType;
+use App\Enums\IdDocumentType;
+use App\Support\Identifier;
+use Database\Factories\DeclarationFactory;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
+
+/**
+ * Objet perdu, objet trouvé ou fiche "C'est à moi"
+ * (docs/regles-et-parcours.md, sections 3 à 7).
+ *
+ * @property DeclarationType $type
+ * @property Category $category
+ * @property ?IdDocumentType $id_document_type
+ * @property DeclarationStatus $status
+ */
+class Declaration extends Model
+{
+    /** @use HasFactory<DeclarationFactory> */
+    use HasFactory;
+
+    /**
+     * `user_id`, `status`, `is_official` et `mine_declaration_id` ne sont
+     * jamais assignés en masse : ils sont déduits côté serveur.
+     *
+     * @var list<string>
+     */
+    protected $fillable = [
+        'type',
+        'category',
+        'id_document_type',
+        'title',
+        'identifier',
+        'description',
+        'photo_path',
+        'city',
+        'location',
+        'event_date',
+    ];
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'type' => DeclarationType::class,
+            'category' => Category::class,
+            'id_document_type' => IdDocumentType::class,
+            'status' => DeclarationStatus::class,
+            'event_date' => 'date',
+            'is_official' => 'boolean',
+        ];
+    }
+
+    /**
+     * L'identifiant est toujours stocké normalisé : la vérification et le
+     * rapprochement comparent des numéros exacts (App\Support\Identifier).
+     * Fait à l'enregistrement, quand la catégorie est forcément connue.
+     */
+    protected static function booted(): void
+    {
+        static::saving(function (Declaration $declaration) {
+            if ($declaration->isDirty('identifier') || $declaration->isDirty('category')) {
+                $raw = $declaration->identifier;
+                $declaration->identifier = $raw === null || trim($raw) === ''
+                    ? null
+                    : Identifier::normalize($declaration->category, $raw);
+            }
+        });
+    }
+
+    /** Libellé du badge de statut (dépend du type) */
+    public function statusLabel(): string
+    {
+        return $this->status->label($this->type);
+    }
+
+    /** Catégorie affichée : "Pièce d'identité — CNIB" pour une pièce */
+    public function categoryLabel(): string
+    {
+        return $this->id_document_type
+            ? $this->category->label().' — '.$this->id_document_type->label()
+            : $this->category->label();
+    }
+
+    // ----- Relations -----
+
+    /** @return BelongsTo<User, $this> */
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    /** Perte déclarée depuis cette fiche "C'est à moi" @return BelongsTo<Declaration, $this> */
+    public function mineDeclaration(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'mine_declaration_id');
+    }
+
+    /** Pertes déclarées depuis cette fiche "C'est à moi" @return HasMany<Declaration, $this> */
+    public function lossDeclarations(): HasMany
+    {
+        return $this->hasMany(self::class, 'mine_declaration_id');
+    }
+
+    /** Restitution active ou terminée, côté perte ou côté objet trouvé @return HasOne<Restitution, $this> */
+    public function restitutionAsLost(): HasOne
+    {
+        return $this->hasOne(Restitution::class, 'lost_declaration_id')->latestOfMany();
+    }
+
+    /** @return HasOne<Restitution, $this> */
+    public function restitutionAsFound(): HasOne
+    {
+        return $this->hasOne(Restitution::class, 'found_declaration_id')->latestOfMany();
+    }
+
+    /** Objets trouvés écartés par le propriétaire de cette perte ("Ce n'est pas mon objet") @return BelongsToMany<Declaration, $this> */
+    public function dismissedMatches(): BelongsToMany
+    {
+        return $this->belongsToMany(self::class, 'dismissed_matches', 'lost_declaration_id', 'found_declaration_id')->withTimestamps();
+    }
+
+    /** @return HasMany<ContactMessage, $this> */
+    public function contactMessages(): HasMany
+    {
+        return $this->hasMany(ContactMessage::class);
+    }
+
+    // ----- Portées -----
+
+    /** @param Builder<Declaration> $query */
+    public function scopeOfType(Builder $query, DeclarationType $type): void
+    {
+        $query->where('type', $type);
+    }
+
+    /**
+     * Pertes en cours (recherchées ou en restitution) : les seules affichées
+     * dans "Objets perdus" et comptées dans son compteur (section 5).
+     *
+     * @param Builder<Declaration> $query
+     */
+    public function scopeActiveLoss(Builder $query): void
+    {
+        $query->where('type', DeclarationType::Lost)
+            ->whereIn('status', [DeclarationStatus::Searching, DeclarationStatus::InProgress]);
+    }
+}

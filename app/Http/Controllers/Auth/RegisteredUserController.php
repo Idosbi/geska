@@ -9,6 +9,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -30,14 +31,24 @@ class RegisteredUserController extends Controller
      */
     public function store(Request $request): RedirectResponse
     {
+        // Inscription citoyen (docs/regles-et-parcours.md, section 11). Le rôle
+        // n'est jamais fourni par le formulaire : citoyen par défaut.
         $request->validate([
-            'name' => ['required', 'string', 'max:255'],
+            'first_name' => ['required', 'string', 'max:100'],
+            'last_name' => ['required', 'string', 'max:100'],
+            'city' => ['required', Rule::in(config('geska.cities'))],
+            'phone' => ['required', 'string', 'max:30', 'unique:'.User::class],
+            'phone_is_whatsapp' => ['boolean'],
             'email' => ['required', 'string', 'lowercase', 'email', 'max:255', 'unique:'.User::class],
             'password' => ['required', 'confirmed', Rules\Password::defaults()],
         ]);
 
         $user = User::create([
-            'name' => $request->name,
+            'first_name' => $request->first_name,
+            'last_name' => $request->last_name,
+            'city' => $request->city,
+            'phone' => $request->phone,
+            'phone_is_whatsapp' => $request->boolean('phone_is_whatsapp'),
             'email' => $request->email,
             'password' => Hash::make($request->password),
         ]);

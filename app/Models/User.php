@@ -2,31 +2,55 @@
 
 namespace App\Models;
 
-// use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Enums\NotifyChannel;
+use App\Enums\Role;
 use Database\Factories\UserFactory;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
+/**
+ * Compte GesKa : citoyen, autorité ou admin (docs/regles-et-parcours.md, sections 2 et 11).
+ *
+ * @property Role $role
+ * @property NotifyChannel $notify_channel
+ */
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
 
     /**
-     * The attributes that are mass assignable.
+     * `role`, `authority_*` et `deletion_requested_at` ne sont volontairement
+     * pas assignables en masse : jamais fournis par un formulaire utilisateur.
      *
      * @var list<string>
      */
     protected $fillable = [
-        'name',
+        'first_name',
+        'last_name',
+        'city',
+        'phone',
+        'phone_is_whatsapp',
+        'notify_channel',
         'email',
         'password',
     ];
 
     /**
-     * The attributes that should be hidden for serialization.
+     * Mêmes valeurs par défaut qu'en base, disponibles avant l'enregistrement.
      *
+     * @var array<string, mixed>
+     */
+    protected $attributes = [
+        'role' => 'citizen',
+        'notify_channel' => 'email',
+        'phone_is_whatsapp' => false,
+    ];
+
+    /**
      * @var list<string>
      */
     protected $hidden = [
@@ -35,15 +59,71 @@ class User extends Authenticatable
     ];
 
     /**
-     * Get the attributes that should be cast.
-     *
      * @return array<string, string>
      */
     protected function casts(): array
     {
         return [
+            'role' => Role::class,
+            'notify_channel' => NotifyChannel::class,
+            'phone_is_whatsapp' => 'boolean',
             'email_verified_at' => 'datetime',
+            'deletion_requested_at' => 'datetime',
             'password' => 'hashed',
         ];
+    }
+
+    /**
+     * Nom affiché : "Prénom Nom" pour un citoyen, nom du service pour une
+     * autorité, "Administrateur" pour l'admin.
+     */
+    protected function name(): Attribute
+    {
+        return Attribute::get(fn () => match ($this->role) {
+            Role::Authority => $this->authority_name ?? $this->email,
+            Role::Admin => 'Administrateur',
+            default => trim("{$this->first_name} {$this->last_name}"),
+        });
+    }
+
+    /** Initiales pour l'avatar par défaut (ex. "TL") */
+    protected function initials(): Attribute
+    {
+        return Attribute::get(fn () => mb_strtoupper(
+            mb_substr($this->first_name ?? $this->name, 0, 1).mb_substr($this->last_name ?? '', 0, 1)
+        ));
+    }
+
+    public function isCitizen(): bool
+    {
+        return $this->role === Role::Citizen;
+    }
+
+    public function isAuthority(): bool
+    {
+        return $this->role === Role::Authority;
+    }
+
+    public function isAdmin(): bool
+    {
+        return $this->role === Role::Admin;
+    }
+
+    /** WhatsApp n'est choisissable comme canal que si le numéro est déclaré WhatsApp */
+    public function canUseWhatsapp(): bool
+    {
+        return $this->phone && $this->phone_is_whatsapp;
+    }
+
+    /** @return HasMany<Declaration, $this> */
+    public function declarations(): HasMany
+    {
+        return $this->hasMany(Declaration::class);
+    }
+
+    /** @return HasMany<Testimonial, $this> */
+    public function testimonials(): HasMany
+    {
+        return $this->hasMany(Testimonial::class);
     }
 }
