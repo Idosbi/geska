@@ -1,0 +1,334 @@
+# GesKa — Règles métier et parcours validés
+
+Document de référence pour la réécriture Laravel de GesKa. Il rassemble ce qui a été
+validé dans la maquette PHP (`c:\wamp64\www\geska`, qui reste la référence visuelle)
+et les décisions prises au passage à Laravel (29/09/2026).
+
+En cas de doute pendant le développement, **ce document fait foi** ; s'il faut changer
+une règle, on le met à jour d'abord.
+
+---
+
+## 1. Périmètre de la version 1
+
+| Inclus en v1 | Plus tard |
+|---|---|
+| Espace public (visiteurs) | Espace autorité (construit à partir de l'espace citoyen) |
+| Espace citoyen complet | Admin complet (statistiques, gestion globale des déclarations) |
+| Mini-admin : validation des suppressions de compte, modération des avis, création des comptes autorité | Envoi réel des notifications WhatsApp |
+
+**Principe de conception** : l'espace autorité est « l'espace citoyen avec des options en
+plus ». Tout ce qui est commun (déclarations, statuts, rapprochement, restitution, cartes,
+formulaires, layout) est écrit **une seule fois** ; les différences de rôle passent par
+des Policies, des Form Requests et la configuration du menu, pas par du code dupliqué.
+
+---
+
+## 2. Rôles
+
+| Rôle | Création du compte | Espace |
+|---|---|---|
+| Visiteur | — | Pages publiques |
+| Citoyen | Inscription libre | `/citoyen/...` |
+| Autorité (police, gendarmerie) | **Uniquement par l'admin** (personne ne doit pouvoir usurper un statut officiel) | `/autorite/...` (plus tard) |
+| Admin | En base / commande artisan | `/admin/...` |
+
+- Un seul formulaire de connexion pour tous les rôles : l'identifiant saisi (email, ou
+  numéro de téléphone pour un citoyen) détermine le compte, puis on redirige vers l'espace
+  du rôle.
+- **Déclarer nécessite un compte** (décision Laravel) : plus de déclaration anonyme.
+
+---
+
+## 3. Catégories d'objets et identifiants
+
+Trois catégories, **dans cet ordre** partout dans l'interface :
+
+| Catégorie | Identifiant | Format accepté | Exemple affiché dans le champ |
+|---|---|---|---|
+| Téléphone | IMEI | 14 à 16 chiffres, aucune lettre | `IMEI : XXXXXXXXXXXXXXX` |
+| Ordinateur | Adresse MAC | `AA:BB:CC:DD:EE:FF` (6 paires hexadécimales, séparateur `:` ou `-`) | `Adresse MAC : XX:XX:XX:XX:XX:XX` |
+| Pièce d'identité | Numéro de la pièce | Lettres et chiffres uniquement, voir ci-dessous | `Ex : B123456789` |
+
+### Pièces d'identité
+
+| Type | Longueur du numéro |
+|---|---|
+| CNIB | 9 à 15 caractères |
+| Passeport | 4 à 15 |
+| Permis de conduire | 4 à 15 |
+| Carte professionnelle | 4 à 15 |
+| Autre pièce | 4 à 15 |
+
+- Le numéro est **normalisé** avant tout usage : majuscules, sans espaces ni tirets
+  (`b123 456-789` → `B123456789`).
+- Une pièce d'identité n'a **ni nom d'objet, ni description, ni photo** (données
+  personnelles). Son titre est son type (« CNIB », « Passeport »...).
+- Une pièce d'identité ne peut être déclarée que **perdue** ou **trouvée**, jamais
+  « C'est à moi ».
+
+### Aide sous le champ identifiant (formulaires de déclaration)
+
+| | Objet **perdu** (plus en main) | Objet **trouvé** / C'est à moi (en main) |
+|---|---|---|
+| Téléphone | L'IMEI est inscrit sur le carton d'emballage du téléphone (ou sur la facture d'achat). | Composez *#06# sur le téléphone pour afficher son IMEI. |
+| Ordinateur | L'adresse MAC figure souvent sur l'étiquette sous l'ordinateur ou sur son carton. | Elle se trouve dans les paramètres Wi-Fi de l'ordinateur (section « À propos » ou « État »). |
+
+---
+
+## 4. Déclarations : types et statuts
+
+| Type | Sens | Statuts possibles |
+|---|---|---|
+| `lost` (perdu) | J'ai perdu un objet | `searching` (recherché) → `found` (retrouvé par moi) ou `in_progress` (restitution) → `returned` (restitué) |
+| `found` (trouvé) | J'ai trouvé un objet | `found` → `in_progress` → `returned` |
+| `mine` (C'est à moi) | Fiche de propriété d'un objet que je possède | `owned` (à moi) ↔ `lost` (déclaré perdu) |
+
+Les anciennes valeurs de la maquette `verify`, `flagged`, `safe` ne sont pas reprises.
+
+### Règles communes
+
+- Le **numéro (IMEI / MAC / pièce) est figé** après la déclaration (anti-fraude) : il ne
+  fait pas partie de ce qu'on peut modifier.
+- Les **coordonnées du déclarant** (nom, téléphone, email) viennent **toujours de son
+  compte**, ajoutées côté serveur. Le formulaire ne les affiche pas et le serveur ignore
+  ce qui serait envoyé.
+- « C'est à moi » exige une **photo de preuve de possession** (facture, capture d'achat,
+  photo de l'objet en main) et un numéro.
+- Une autorité ne peut pas déclarer « C'est à moi ». Ses déclarations sont marquées
+  « signalement officiel » avec le nom du service — déduits de la session, jamais du
+  formulaire.
+- **Une seule perte en cours** (`searching` ou `in_progress`) par objet (même numéro) et
+  par déclarant.
+- Villes : les 13 chefs-lieux de région du Burkina Faso (Ouagadougou, Bobo-Dioulasso,
+  Koudougou, Ouahigouya, Banfora, Kaya, Tenkodogo, Fada N'Gourma, Dédougou, Gaoua, Dori,
+  Manga, Ziniaré). Liste unique utilisée partout.
+
+### Modifier une déclaration (nouveau en Laravel)
+
+- Modifiable par son auteur : nom de l'objet, description, lieu, ville, date, photo.
+- Jamais modifiable : type, catégorie, **numéro**.
+- Impossible pendant une restitution (`in_progress`) et après (`returned`).
+
+### Supprimer une déclaration
+
+- Par son auteur, avec confirmation.
+- Interdit pendant une restitution, et pour une fiche « C'est à moi » dont l'objet est
+  actuellement déclaré perdu.
+- Une photo partagée (perte déclarée depuis une fiche) n'est effacée du disque que
+  lorsque plus aucune déclaration ne l'utilise.
+
+---
+
+## 5. Cycle C'est à moi → perdu → retrouvé
+
+```
+C'est à moi (owned) ──[« Je l'ai perdu »]──► Objets perdus (searching)
+        ▲                                            │
+        └──[« Retrouvé » ou restitution terminée]────┘
+```
+
+1. **« Je l'ai perdu »** (icône sur une carte C'est à moi) : ouvre le formulaire de perte
+   pré-rempli avec la fiche (catégorie, nom, description, numéro verrouillé, photo).
+   Seuls la date et le lieu restent à saisir. La photo de la fiche est reprise sauf si
+   une autre est choisie (elle devient alors visible dans « Parcourir »).
+2. **Pendant la perte** : l'objet apparaît dans Objets perdus ; la fiche reste dans
+   C'est à moi avec le badge rouge « Perdu » et un lien vers la déclaration de perte ;
+   elle ne peut ni être supprimée ni redéclarée perdue.
+3. **Pré-remplissage à la saisie du numéro** : dans le formulaire de perte, si le numéro
+   saisi est celui d'une de *ses* fiches C'est à moi actives, on **propose** (sans
+   remplir d'office) « Utiliser ses informations ».
+4. **Retrouvé** (bouton sur la carte, ou restitution terminée) : la perte quitte Objets
+   perdus (elle reste dans l'Historique) et la fiche redevient « À moi ».
+5. **Remettre en recherche** (depuis l'Historique, en cas d'erreur) : la perte revient
+   dans Objets perdus, la fiche repasse « Perdu ». Refusé si une autre perte est déjà en
+   cours pour ce numéro.
+6. **Objet retrouvé sans fiche** : on propose « Enregistrer dans C'est à moi » —
+   formulaire pré-rempli, photo de preuve à fournir. Jamais pour une pièce d'identité.
+
+Le compteur « Objets perdus » ne compte que les pertes en cours.
+
+---
+
+## 6. Rapprochement perdu ↔ trouvé
+
+- **Dans les deux sens** (nouveau en Laravel) : à la création d'un objet trouvé on
+  cherche une perte correspondante, **et** à la création d'une perte on cherche un objet
+  trouvé correspondant (cas fréquent : la police enregistre une CNIB avant que son
+  propriétaire déclare la perte).
+- Toujours dans la **même catégorie**.
+- **Pièce d'identité** : même type de pièce **et** numéro exact. Jamais sur le titre.
+- **Téléphone / ordinateur** : numéro exact si les deux déclarations en ont un ; à défaut,
+  rapprochement sur le nom de l'objet.
+- Le propriétaire de la perte est prévenu (cloche + canal choisi) par « Votre objet a
+  peut-être été retrouvé ». Il voit la correspondance, peut répondre « Ce n'est pas mon
+  objet » ou « C'est mon objet » (lance la restitution).
+- **Nouveau** : les correspondances possibles sont aussi visibles sur la carte de l'objet
+  perdu (badge « 1 correspondance possible »), pas seulement via la notification.
+
+---
+
+## 7. Restitution à double validation
+
+1. Le propriétaire de la perte clique « C'est mon objet » sur une correspondance
+   (confirmation : ses coordonnées seront communiquées au trouveur).
+2. Les deux déclarations passent `in_progress` ; chaque partie voit alors les coordonnées
+   de l'autre (« Voir qui a retrouvé cet objet » / « Voir les coordonnées du déclarant »).
+3. Chacun confirme **indépendamment** la remise en main propre (confirmation explicite).
+4. Quand les deux ont confirmé : les deux déclarations passent `returned`, la fiche
+   C'est à moi éventuelle redevient « À moi », les deux parties sont notifiées.
+5. Personne ne peut clore la restitution seul. Toutes ces écritures se font dans une
+   **transaction**.
+
+---
+
+## 8. Vérification d'un numéro (public et tableau de bord)
+
+- **Numéro exact uniquement**, pour toutes les catégories (décision Laravel : dans la
+  maquette, un fragment d'IMEI suffisait encore — faille corrigée).
+- Résultats :
+
+| Situation | Téléphone / ordinateur | Pièce d'identité |
+|---|---|---|
+| Déclaré perdu ou trouvé | 🔴 « Objet non recommandé » — signalé perdu ou volé | « Pièce déclarée sur GesKa » |
+| Fiche C'est à moi d'un autre | 🔴 « Objet non recommandé » — a déjà un propriétaire | — |
+| Ma propre fiche C'est à moi | 🔵 « Cet objet vous appartient » | — |
+| Aucune déclaration | ⚫ « Objet inconnu » | « Pièce inconnue » |
+
+- Un signalement perdu/volé l'emporte toujours sur une fiche C'est à moi.
+- Après une vérification positive, un utilisateur connecté peut consulter la fiche de
+  l'objet (le propriétaire est notifié « Votre objet a été consulté », au plus une fois
+  par 24 h par consultant).
+
+---
+
+## 9. Visibilité des données
+
+| Donnée | Public (Parcourir) | Après vérification du numéro exact | Restitution en cours | Admin / autorité |
+|---|---|---|---|---|
+| Titre, catégorie, ville, lieu, date, photo | ✅ | ✅ | ✅ | ✅ |
+| Numéro (IMEI / MAC / pièce) | ❌ jamais | déjà connu du consultant | ✅ | ✅ |
+| Nom du déclarant | ❌ | ✅ | ✅ | ✅ |
+| Téléphone du déclarant | ❌ | ❌ (règle fixe) | ✅ | ✅ |
+| Email du déclarant | ❌ | ❌ | ✅ | ✅ |
+
+- Hors restitution, on contacte un déclarant uniquement via le bouton **« Contacter »** :
+  le message est relayé par GesKa (email, `Reply-To` vers l'expéditeur) et enregistré
+  dans ses Messages ; l'expéditeur ne voit jamais l'email du déclarant.
+- Pas de réglage « Confidentialité » par utilisateur : c'est une règle de la plateforme.
+
+---
+
+## 10. Notifications
+
+| Événement | Destinataire | Lien |
+|---|---|---|
+| Correspondance trouvée | propriétaire de la perte | la correspondance |
+| Message reçu (« Contacter ») | déclarant | Messages |
+| Objet consulté après vérification | propriétaire de la déclaration | la liste du type |
+| Restitution lancée | trouveur | Objets trouvés |
+| Restitution terminée | les deux parties | C'est à moi (si fiche restaurée) ou Historique |
+
+- La **cloche** du tableau de bord reçoit toujours tout (badge non lus, « Tout marquer
+  lu »), et la Vue d'ensemble affiche les 5 dernières.
+- Hors site, par le **canal choisi** dans Gérer mon compte : email ou WhatsApp.
+  WhatsApp n'est choisissable que si le numéro est déclaré WhatsApp ; en v1 le choix est
+  enregistré mais l'envoi WhatsApp réel viendra plus tard (Laravel Notifications, canal à
+  brancher). Si le numéro cesse d'être WhatsApp, le canal repasse automatiquement à email.
+- Pas de préférences par événement en v1.
+
+---
+
+## 11. Compte citoyen
+
+- **Inscription** : nom, prénom, ville, téléphone (+ case « sur WhatsApp »), email, mot de
+  passe (8 caractères minimum). Email et téléphone uniques.
+- **Connexion** : email ou numéro + mot de passe. Anti-brute-force : 5 échecs → blocage
+  30 s (clé IP + identifiant). Message d'erreur identique que le compte existe ou non.
+- **Mot de passe oublié** : code à 6 chiffres envoyé par email, valable 15 minutes.
+- **Mon profil** (depuis « Voir mon profil » en bas de la sidebar) : carte avec photo,
+  nom, email, ville, téléphone (+ WhatsApp), « Membre depuis <mois année> ». Email et
+  téléphone en lecture seule avec lien « Modifier » vers Gérer mon compte. Boutons
+  « Changer la photo » (envoi immédiat, JPG/PNG/WebP, 2 Mo max) et « Modifier mon profil ».
+- **Modifier mon profil** : nom, prénom, ville uniquement ; Annuler / Enregistrer.
+- **Gérer mon compte** (rubrique de Paramètres), quatre blocs indépendants :
+  email (**mot de passe actuel exigé**), téléphone + WhatsApp, canal de notification,
+  mot de passe (actuel + nouveau + confirmation).
+- **Mon avis** : note de 1 à 5 + message (10 caractères min.), plusieurs avis possibles,
+  **publiés immédiatement** ; l'admin peut les masquer a posteriori. L'accueil en affiche
+  3 au hasard parmi les publiés.
+- **Supprimer mon compte** : demande avec mot de passe + confirmation, **validée par
+  l'admin**. Demande impossible tant que :
+  - une restitution est en cours ;
+  - le citoyen a déclaré un objet trouvé qui n'a pas encore été restitué.
+
+  Après validation : le compte et ses déclarations sont supprimés.
+
+---
+
+## 12. Espace citoyen — pages et interface
+
+### Menu (sidebar)
+
+Vue d'ensemble · Objets perdus · Objets trouvés · C'est à moi · Historique · Messages ·
+Paramètres · Mon avis. En bas : avatar + nom, lien « Voir mon profil », Déconnexion
+(pas de « Retour au site » ; le logo mène à l'accueil). Pages sans entrée de menu : Mon
+profil, Modifier mon profil, Nouvelle déclaration, rubriques de Paramètres.
+
+### Pages
+
+| Page | Contenu |
+|---|---|
+| Vue d'ensemble | carte profil (photo, nom, membre depuis — pas d'email), vérification rapide d'un numéro, 3 compteurs cliquables, « Nouvelle déclaration », 5 dernières notifications |
+| Objets perdus / trouvés / C'est à moi | **cartes, 3 par ligne** (2 tablette, 1 mobile) : photo ou icône de catégorie + badge de statut, titre, catégorie (« Pièce d'identité — CNIB »), lieu et date, numéro en gras, état de restitution ; pied : Détails + actions |
+| Historique | **liste chronologique** de toutes les déclarations ; « Remettre en recherche » sur une perte retrouvée |
+| Messages | messages reçus via « Contacter », marquer lu, répondre par email |
+| Nouvelle déclaration | depuis une liste : type fixé ; depuis la Vue d'ensemble : choix J'ai perdu / J'ai trouvé / C'est à moi puis formulaire (le choix reste modifiable) ; formulaire adapté à la catégorie (pièce d'identité : type + numéro, pas de nom/description/photo ; libellé du lieu « où vous l'avez égarée » / « où le propriétaire peut la récupérer ») ; date du jour par défaut, jamais future ; Annuler ; retour à la liste avec « Déclaration enregistrée » |
+| Paramètres | cartes : Gérer mon compte, Aide et support ; « Supprimer mon compte » à part, en rouge |
+| Aide et support | lien FAQ + formulaire de contact de l'équipe (nom et email pré-remplis) |
+
+### Règles d'interface
+
+- **Confirmation avant tout changement** (statut, suppression, restitution, profil,
+  compte, photo) : fenêtre au style du site, jamais `window.confirm`. Pour un objet, elle
+  affiche un encadré avec son nom et son **numéro en gras**. Bouton rouge pour une
+  suppression. Échap ou clic sur le fond = Annuler.
+- **Détail d'un objet** : photo en entier (jamais recadrée) en petit format + bouton
+  « Agrandir » (plein écran, fermeture au clic ou Échap).
+- Après une redirection, le message de confirmation s'affiche sur la page d'arrivée.
+
+---
+
+## 13. Espace public
+
+Accueil (hero, vérification rapide, statistiques, 3 avis), Vérifier un numéro, Parcourir
+(filtres type / catégorie / ville / recherche texte, pagination de 15, bouton
+« Contacter »), connexion / inscription / mot de passe oublié, FAQ, À propos, contact.
+Un citoyen connecté qui clique « Déclarer » est envoyé vers le formulaire de son tableau
+de bord ; un visiteur est invité à se connecter ou s'inscrire.
+
+---
+
+## 14. Mini-admin (v1)
+
+- Valider ou refuser les demandes de suppression de compte.
+- Masquer / republier les avis.
+- Créer et supprimer les comptes autorité (nom du service, code, email, mot de passe).
+
+## 15. Espace autorité (après la v1)
+
+Mêmes pages et composants que le citoyen, avec en plus : « Parcourir » intégré à son
+espace, déclarations marquées « signalement officiel », libellés « Objet perdu / volé »
+et « Objet saisi / trouvé », visibilité des numéros. Pas de « C'est à moi », pas d'avis.
+Logo du service à la place de la photo de profil.
+
+---
+
+## 16. Sécurité (à conserver)
+
+CSRF sur toutes les requêtes d'écriture · mots de passe hachés · contrôle d'accès côté
+serveur sur chaque ressource (Policies) · ID de session régénéré à la connexion · cookie
+de session HttpOnly / SameSite=Lax / Secure en HTTPS · échappement systématique ·
+aucune trace SQL renvoyée au client en production · `official` / `authority_name` jamais
+acceptés du client · mode strict MySQL (une valeur invalide doit provoquer une erreur,
+jamais être enregistrée vide).
