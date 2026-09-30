@@ -22,7 +22,7 @@ class BrowseController extends Controller
             'filters' => $filters,
             'declarations' => BrowseFilters::query($filters, searchIdentifiers: true)
                 ->with('user')
-                ->paginate(BrowseFilters::PER_PAGE)
+                ->paginate(BrowseFilters::PER_PAGE_TABLE)
                 ->withQueryString(),
         ]);
     }

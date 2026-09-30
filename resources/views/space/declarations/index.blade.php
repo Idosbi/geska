@@ -13,6 +13,19 @@
         </a>
     </div>
 
+    @if ($asTable)
+        {{-- Autorité : tableau filtrable, 25 lignes par page --}}
+        <x-browse-filters :action="space_route($list)" :filters="$filters" identifiers :types="false" sortable class="mb-6" />
+        @if ($declarations->isEmpty())
+            <div class="text-center py-16 text-gray-400">
+                <x-lucide name="inbox" class="w-16 h-16 mx-auto mb-4 opacity-50" />
+                <p>{{ array_filter($filters) ? 'Aucun objet ne correspond à votre recherche.' : $texts['empty'] }}</p>
+            </div>
+        @else
+            <p class="text-sm text-gray-500 mb-3" data-total="{{ $declarations->total() }}">{{ $declarations->total() }} {{ $declarations->total() > 1 ? 'objets' : 'objet' }}</p>
+            <x-declarations-table :declarations="$declarations" />
+        @endif
+    @else
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
         @forelse ($declarations as $declaration)
             <x-declaration-card :declaration="$declaration" />
@@ -28,6 +41,9 @@
             </div>
         @endforelse
     </div>
+    @endif
+
+    <x-pagination :paginator="$declarations" />
 
     @if ($closed->isNotEmpty())
         <details class="group mt-10" data-closed="{{ $closed->count() }}">
@@ -38,6 +54,9 @@
             <p class="text-sm text-gray-500 mt-2 mb-6">
                 Objets retrouvés ou restitués qui ne sont pas dans C'est à moi : pièces d'identité, ou objets à compléter (photo, numéro) pour les y enregistrer.
             </p>
+            @if ($asTable)
+                <x-declarations-table :declarations="$closed" />
+            @else
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
                 @foreach ($closed as $declaration)
                     <div class="flex flex-col gap-2">
@@ -52,6 +71,7 @@
                     </div>
                 @endforeach
             </div>
+            @endif
         </details>
     @endif
 </x-space-layout>

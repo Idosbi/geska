@@ -69,7 +69,7 @@ describe('Parcourir', function () {
     });
 
     test('filtres et pagination en français', function () {
-        Declaration::factory()->count(17)->found()->phone()->create();
+        Declaration::factory()->count(27)->found()->phone()->create();
 
         $this->actingAs($this->authority)->get('/autorite/parcourir?type=found')
             ->assertSee('Page 1 sur 2')

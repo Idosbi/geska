@@ -7,6 +7,7 @@ use App\Enums\DeclarationType;
 use App\Http\Controllers\Controller;
 use App\Models\Declaration;
 use App\Services\MatchFinder;
+use App\Support\BrowseFilters;
 use App\Support\Space;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -76,19 +77,24 @@ class DeclarationController extends Controller
         return auth()->user()->isAuthority() ? [...$config, ...(self::AUTHORITY_TEXTS[$list] ?? [])] : $config;
     }
 
+    /** Cartes du citoyen : 4 lignes de 3 */
+    public const PER_PAGE_CARDS = 12;
+
     public function index(Request $request, string $list, MatchFinder $matchFinder): View
     {
         $config = self::listConfig($list);
+        $isAuthority = $request->user()->isAuthority();
+        // Autorité : tableau filtrable (recherche par numéro, catégorie, ville, tri)
+        $filters = $isAuthority ? $request->validate(BrowseFilters::rules()) : [];
 
         $query = $request->user()->declarations()
             ->ofType($config['type'])
-            ->latest()
             ->with(['restitutionAsLost.foundDeclaration.user', 'restitutionAsFound.lostDeclaration.user', 'mineDeclaration']);
 
         // Pertes closes qui ne sont pas revenues dans C'est à moi (pièce d'identité,
         // objet restitué sans photo ou sans numéro) : bloc "Pertes clôturées" à part
         $closed = $list === 'lost'
-            ? (clone $query)->whereIn('status', [DeclarationStatus::Found, DeclarationStatus::Returned])->whereNull('mine_declaration_id')->get()
+            ? (clone $query)->whereIn('status', [DeclarationStatus::Found, DeclarationStatus::Returned])->whereNull('mine_declaration_id')->latest()->get()
             : collect();
 
         match ($list) {
@@ -99,9 +105,11 @@ class DeclarationController extends Controller
             default => null,
         };
 
-        $declarations = $query->get();
+        $declarations = BrowseFilters::apply($query, $filters, searchIdentifiers: true)
+            ->paginate($isAuthority ? BrowseFilters::PER_PAGE_TABLE : self::PER_PAGE_CARDS)
+            ->withQueryString();
 
-        // Correspondances possibles des pertes encore recherchées (section 6)
+        // Correspondances possibles des pertes encore recherchées (section 6), page affichée seulement
         foreach ($declarations as $declaration) {
             $declaration->setRelation('matches', $declaration->status === DeclarationStatus::Searching
                 ? $matchFinder->find($declaration)
@@ -112,6 +120,8 @@ class DeclarationController extends Controller
             'list' => $list,
             'type' => $config['type'],
             'closed' => $closed,
+            'filters' => $filters,
+            'asTable' => $isAuthority,
             'texts' => $config,
             'declarations' => $declarations,
         ]);

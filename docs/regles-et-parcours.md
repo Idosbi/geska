@@ -372,6 +372,12 @@ fois pour `/citoyen` (`citizen.*`) et `/autorite` (`authority.*`) ; les liens pa
 `space_route()` / `App\Support\Space`, y compris dans les notifications (lien vers l'espace
 du destinataire).
 
+- **Listes en tableau** (Perdus / volés, Saisis / trouvés, Objets restitués, Parcourir) : un
+  service peut avoir des centaines d'objets. Colonnes : miniature, objet, numéro, lieu, date,
+  statut, suivi (correspondances, restitution en cours) — et le déclarant dans Parcourir ;
+  un clic sur la ligne ouvre la page détails. Recherche (y compris par numéro), catégorie,
+  ville, tri par date ; 25 lignes par page. Sur mobile : lignes compactes. Le citoyen garde
+  les cartes (12 par page).
 - **Menu** : Vue d'ensemble · Parcourir · **Signalements** (Perdus / volés, Saisis / trouvés,
   Objets restitués) · Boîte de réception · Aide et support · Paramètres. En bas : logo + nom du service,
   « Compte officiel ». Pas de page profil.

@@ -88,6 +88,10 @@ class DatabaseSeeder extends Seeder
 
         // Signalements officiels et autres citoyens, pour "Parcourir"
         Declaration::factory()->found()->idDocument(IdDocumentType::Passport)->for($police)->create(['is_official' => true]);
+        // Pièces saisies par la police de Ouagadougou : de quoi remplir son tableau (pagination à 25)
+        Declaration::factory()->count(30)->found()->idDocument()->for($police)->create([
+            'is_official' => true, 'city' => 'Ouagadougou', 'location' => 'Commissariat central',
+        ]);
         Declaration::factory()->count(8)->lost()->create();
         Declaration::factory()->count(4)->found()->create();
 
