@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use App\Enums\Category;
+use App\Enums\DeclarationEventType;
 use App\Enums\DeclarationStatus;
 use App\Enums\DeclarationType;
 use App\Enums\RestitutionStatus;
@@ -23,8 +25,10 @@ use Illuminate\Validation\ValidationException;
  */
 final class RestitutionService
 {
-    public function __construct(private readonly MatchFinder $matchFinder)
-    {
+    public function __construct(
+        private readonly MatchFinder $matchFinder,
+        private readonly LossRecovery $lossRecovery,
+    ) {
     }
 
     /** "Ce n'est pas mon objet" : la correspondance ne sera plus proposée */
@@ -54,6 +58,8 @@ final class RestitutionService
 
             $lost->forceFill(['status' => DeclarationStatus::InProgress])->save();
             $found->forceFill(['status' => DeclarationStatus::InProgress])->save();
+            $lost->recordEvent(DeclarationEventType::RestitutionStarted, $user);
+            $found->recordEvent(DeclarationEventType::RestitutionStarted, $user);
 
             return $restitution;
         });
@@ -88,12 +94,23 @@ final class RestitutionService
             }
 
             $restitution->forceFill([$column => now()]);
+            ($column === 'lost_confirmed_at' ? $lost : $found)->recordEvent(DeclarationEventType::RestitutionConfirmed, $user);
 
             if ($restitution->lost_confirmed_at && $restitution->found_confirmed_at) {
                 $restitution->status = RestitutionStatus::Completed;
                 $lost->forceFill(['status' => DeclarationStatus::Returned])->save();
                 $found->forceFill(['status' => DeclarationStatus::Returned])->save();
-                $lost->mineDeclaration?->forceFill(['status' => DeclarationStatus::Owned])->save();
+                $lost->recordEvent(DeclarationEventType::RestitutionCompleted);
+                $found->recordEvent(DeclarationEventType::RestitutionCompleted);
+
+                // L'objet revient dans C'est à moi : fiche réactivée, ou créée si
+                // la perte a déjà une photo et un numéro (jamais pour une pièce)
+                if ($lost->mineDeclaration) {
+                    $lost->mineDeclaration->forceFill(['status' => DeclarationStatus::Owned])->save();
+                } elseif ($lost->category !== Category::IdDocument && $lost->identifier && $lost->photo_path) {
+                    $record = $this->lossRecovery->createRecordFromLoss($lost, $lost->identifier);
+                    $record->recordEvent(DeclarationEventType::RegisteredAsMine, $lost->user);
+                }
                 $completedNow = true;
             }
 
@@ -103,10 +120,16 @@ final class RestitutionService
         });
 
         if ($completedNow) {
-            $lost = $restitution->lostDeclaration;
-            $lostLink = $lost->mineDeclaration ? route('citizen.mine', absolute: false) : route('citizen.history', absolute: false);
+            $lost = $restitution->lostDeclaration->fresh();
+            // Propriétaire : sa fiche C'est à moi ; sinon, lien vers le formulaire
+            // pré-rempli pour l'y enregistrer (photo ou numéro à compléter)
+            $lostLink = match (true) {
+                (bool) $lost->mine_declaration_id => route('citizen.mine', absolute: false),
+                $lost->category === Category::IdDocument => route('citizen.lost', absolute: false),
+                default => route('citizen.declare', ['type' => 'mine', 'from_lost' => $lost->id], absolute: false),
+            };
             $lost->user->notify(new RestitutionCompleted($lost->title, $lostLink));
-            $restitution->foundDeclaration->user->notify(new RestitutionCompleted($restitution->foundDeclaration->title, route('citizen.history', absolute: false)));
+            $restitution->foundDeclaration->user->notify(new RestitutionCompleted($restitution->foundDeclaration->title, route('citizen.returned', absolute: false)));
         }
 
         return $restitution;

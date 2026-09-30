@@ -114,7 +114,7 @@
                     <div class="flex items-start gap-3 p-4 mb-8 rounded-xl bg-green-50 border border-green-100 text-sm text-green-800">
                         <x-lucide name="party-popper" class="w-5 h-5 flex-shrink-0 text-green-600" />
                         <div>
-                            <p class="font-semibold">Informations reprises de « {{ $fromLost->title }} », que vous avez retrouvé</p>
+                            <p class="font-semibold">Informations reprises de « {{ $fromLost->title }} », que vous avez récupéré</p>
                             <p class="text-green-700 mt-0.5">Ajoutez une photo de preuve de possession (facture, photo de l'objet...) pour l'enregistrer comme vôtre.</p>
                         </div>
                     </div>
@@ -130,6 +130,9 @@
                     <input type="hidden" name="type" value="{{ $type->value }}">
                     @if ($fromMine)
                         <input type="hidden" name="from_mine_id" value="{{ $fromMine->id }}">
+                    @endif
+                    @if ($fromLost)
+                        <input type="hidden" name="from_lost_id" value="{{ $fromLost->id }}">
                     @endif
 
                     {{-- Catégorie --}}
@@ -268,6 +271,7 @@
                         <span>Vos coordonnées (nom, téléphone, email) sont reprises de votre compte.</span>
                     </p>
                     <x-input-error :messages="$errors->get('from_mine_id')" />
+                    <x-input-error :messages="$errors->get('from_lost_id')" />
 
                     <div class="flex flex-col-reverse sm:flex-row gap-3 pt-2">
                         <a href="{{ route($cancelRoute) }}" class="flex-1 py-3 rounded-xl border border-gray-300 text-gray-600 font-semibold hover:bg-gray-50 transition-colors text-center">

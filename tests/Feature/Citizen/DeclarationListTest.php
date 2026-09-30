@@ -38,17 +38,38 @@ test('chaque liste ne montre que mes déclarations de ce type', function (string
     ['/citoyen/c-est-a-moi', 'mine'],
 ]);
 
-test('Objets perdus : une perte retrouvée ou restituée quitte la liste', function () {
+test('Objets perdus : une perte close quitte la liste quand l\'objet est revenu dans C\'est à moi', function () {
+    $record = Declaration::factory()->mine()->for($this->citizen)->create(['title' => 'Ma fiche']);
+    $linked = fn (string $title, DeclarationStatus $status) => setStatus(
+        Declaration::factory()->lost()->for($this->citizen)->create(['title' => $title])->mineDeclaration()->associate($record), $status);
+
     Declaration::factory()->lost()->for($this->citizen)->create(['title' => 'Toujours recherché']);
-    setStatus(Declaration::factory()->lost()->for($this->citizen)->create(['title' => 'Retrouvé par moi']), DeclarationStatus::Found);
-    setStatus(Declaration::factory()->lost()->for($this->citizen)->create(['title' => 'Déjà restitué']), DeclarationStatus::Returned);
     setStatus(Declaration::factory()->lost()->for($this->citizen)->create(['title' => 'En restitution']), DeclarationStatus::InProgress);
+    $linked('Retrouvé par moi', DeclarationStatus::Found);
+    $linked('Déjà restitué', DeclarationStatus::Returned);
+    // Close mais sans fiche (pièce d'identité, restitution pas encore enregistrée) : reste visible
+    setStatus(Declaration::factory()->lost()->for($this->citizen)->create(['title' => 'Restitué sans fiche']), DeclarationStatus::Returned);
 
     $this->actingAs($this->citizen)->get('/citoyen/objets-perdus')
         ->assertSee('Toujours recherché')
         ->assertSee('En restitution')
+        ->assertSee('Restitué sans fiche')
         ->assertDontSee('Retrouvé par moi')
         ->assertDontSee('Déjà restitué');
+});
+
+test('Objets trouvés / Objets restitués : un objet trouvé passe de l\'un à l\'autre, jamais mes propres pertes', function () {
+    Declaration::factory()->found()->for($this->citizen)->create(['title' => 'En attente']);
+    setStatus(Declaration::factory()->found()->for($this->citizen)->create(['title' => 'En remise']), DeclarationStatus::InProgress);
+    setStatus(Declaration::factory()->found()->for($this->citizen)->create(['title' => 'Rendu']), DeclarationStatus::Returned);
+    setStatus(Declaration::factory()->lost()->for($this->citizen)->create(['title' => 'Ma perte restituée']), DeclarationStatus::Returned);
+
+    $this->actingAs($this->citizen)->get('/citoyen/objets-trouves')
+        ->assertSee('En attente')->assertSee('En remise')->assertDontSee('Rendu');
+    $this->actingAs($this->citizen)->get('/citoyen/objets-restitues')->assertOk()
+        ->assertSee('Rendu')
+        ->assertDontSee('En attente')
+        ->assertDontSee('Ma perte restituée');
 });
 
 test('la carte affiche le badge, la catégorie et le numéro', function () {
@@ -114,7 +135,7 @@ describe('suppression', function () {
 
         $html = $this->actingAs($this->citizen)->get('/citoyen/objets-perdus')->getContent();
 
-        expect(substr_count($html, 'title="Supprimer"'))->toBe(1)
+        expect(substr_count($html, 'name="_method" value="DELETE"'))->toBe(1)
             ->and($html)->toContain('Supprimer cette déclaration ?');
     });
 

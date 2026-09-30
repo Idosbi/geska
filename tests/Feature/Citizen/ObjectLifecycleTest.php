@@ -1,0 +1,238 @@
+<?php
+
+use App\Enums\DeclarationEventType;
+use App\Enums\DeclarationStatus;
+use App\Enums\DeclarationType;
+use App\Enums\IdDocumentType;
+use App\Models\Declaration;
+use App\Models\DeclarationEvent;
+use App\Models\User;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Storage;
+
+/*
+| "Je l'ai retrouvé" / "Je l'ai perdu" et historique de l'objet :
+| docs/regles-et-parcours.md, section 5.
+*/
+
+beforeEach(function () {
+    Notification::fake();
+    Storage::fake('public');
+    $this->owner = User::factory()->create();
+});
+
+function markFound(Declaration $loss, array $data = [])
+{
+    return test()->actingAs(test()->owner)->from('/citoyen/objets-perdus')
+        ->post(route('citizen.declarations.mark-found', $loss), $data);
+}
+
+function loseAgain(Declaration $record, array $place = [])
+{
+    return test()->actingAs(test()->owner)->from('/citoyen/c-est-a-moi')
+        ->post(route('citizen.declarations.lose-again', $record), $place + [
+            'event_date' => now()->toDateString(), 'city' => 'Ouagadougou', 'location' => 'Grand Marché',
+        ]);
+}
+
+describe("Je l'ai retrouvé", function () {
+    test("avec une fiche C'est à moi : la fiche redevient « À moi », la perte quitte Objets perdus", function () {
+        $record = Declaration::factory()->mine()->phone()->for($this->owner)->create(['title' => 'Tecno Camon']);
+        $record->forceFill(['status' => DeclarationStatus::Lost])->save();
+        $loss = Declaration::factory()->lost()->phone()->for($this->owner)->create(['title' => 'Tecno Camon']);
+        $loss->mineDeclaration()->associate($record)->save();
+
+        markFound($loss)->assertSessionHas('status', "Objet retrouvé : il est de nouveau dans C'est à moi.");
+
+        expect($loss->fresh()->status)->toBe(DeclarationStatus::Found)
+            ->and($record->fresh()->status)->toBe(DeclarationStatus::Owned)
+            ->and($this->owner->declarations()->ofType(DeclarationType::Mine)->count())->toBe(1);
+        $this->actingAs($this->owner)->get('/citoyen/objets-perdus')->assertDontSee('Tecno Camon');
+    });
+
+    test("sans fiche mais avec photo et numéro : la fiche est créée tout de suite", function () {
+        $loss = Declaration::factory()->lost()->phone()->for($this->owner)->create([
+            'title' => 'iPhone 13', 'identifier' => '356938035643809', 'photo_path' => 'declarations/iphone.jpg',
+        ]);
+
+        markFound($loss)->assertSessionHasNoErrors();
+
+        $record = $loss->fresh()->mineDeclaration;
+        expect($record->type)->toBe(DeclarationType::Mine)
+            ->and($record->status)->toBe(DeclarationStatus::Owned)
+            ->and($record->identifier)->toBe('356938035643809')
+            ->and($record->photo_path)->toBe('declarations/iphone.jpg');
+        $this->actingAs($this->owner)->get('/citoyen/c-est-a-moi')->assertSee('iPhone 13');
+    });
+
+    test('photo ou numéro manquants : demandés dans la fenêtre, rien ne change', function () {
+        $loss = Declaration::factory()->lost()->phone()->for($this->owner)->create(['title' => 'iPhone 13', 'identifier' => null]);
+
+        markFound($loss)->assertSessionHasErrorsIn('markFound'.$loss->id, ['identifier', 'photo']);
+        expect($loss->fresh()->status)->toBe(DeclarationStatus::Searching);
+
+        // La fenêtre se rouvre avec les champs manquants
+        $this->actingAs($this->owner)->withViewErrors(['photo' => 'Ajoutez une photo'], 'markFound'.$loss->id)
+            ->get('/citoyen/objets-perdus')
+            ->assertSee('name="identifier"', false)
+            ->assertSee('name="photo"', false)
+            ->assertSee('Ajoutez une photo');
+
+        markFound($loss, ['identifier' => '123'])->assertSessionHasErrorsIn('markFound'.$loss->id, ['identifier']);
+
+        markFound($loss, ['identifier' => '3569 3803 5643 809', 'photo' => UploadedFile::fake()->image('facture.jpg')])
+            ->assertSessionHasNoErrors();
+
+        $record = $loss->fresh()->mineDeclaration;
+        expect($record->identifier)->toBe('356938035643809');
+        Storage::disk('public')->assertExists($record->photo_path);
+    });
+
+    test("pièce d'identité : marquée retrouvée, jamais de fiche", function () {
+        $cnib = Declaration::factory()->lost()->idDocument(IdDocumentType::Cnib)->for($this->owner)->create(['identifier' => 'B123456789']);
+
+        markFound($cnib)->assertSessionHas('status', 'Pièce marquée retrouvée.');
+
+        expect($cnib->fresh()->status)->toBe(DeclarationStatus::Found)
+            ->and($this->owner->declarations()->ofType(DeclarationType::Mine)->count())->toBe(0);
+        $this->actingAs($this->owner)->get('/citoyen/objets-perdus')->assertSee('B123456789')->assertSee('Retrouvé');
+    });
+
+    test("on ne peut pas marquer retrouvée la perte de quelqu'un d'autre", function () {
+        $loss = Declaration::factory()->lost()->create();
+
+        markFound($loss)->assertForbidden();
+    });
+
+    test('pas de « Je l\'ai retrouvé » pendant une restitution', function () {
+        $loss = Declaration::factory()->lost()->for($this->owner)->create(['status' => DeclarationStatus::InProgress]);
+
+        markFound($loss)->assertSessionHasErrors(['status' => 'Cette perte ne peut plus être marquée retrouvée.']);
+    });
+});
+
+describe("Je l'ai perdu", function () {
+    beforeEach(function () {
+        $this->record = Declaration::factory()->mine()->phone()->for($this->owner)->create([
+            'title' => 'Tecno Camon', 'identifier' => '490154203237518',
+        ]);
+    });
+
+    test('première perte : une déclaration est créée, la fiche reste dans C\'est à moi avec « Perdu »', function () {
+        loseAgain($this->record, ['location' => 'Gare routière'])
+            ->assertSessionHas('status', 'Objet déclaré perdu : il apparaît dans Objets perdus.');
+
+        $loss = $this->record->lossDeclarations()->sole();
+        expect($loss->status)->toBe(DeclarationStatus::Searching)
+            ->and($loss->identifier)->toBe('490154203237518')
+            ->and($loss->location)->toBe('Gare routière')
+            ->and($this->record->fresh()->status)->toBe(DeclarationStatus::Lost);
+        $this->actingAs($this->owner)->get('/citoyen/objets-perdus')->assertSee('Tecno Camon');
+        $this->actingAs($this->owner)->get('/citoyen/c-est-a-moi')->assertSee('Tecno Camon')->assertSee('data-lost-record', false);
+    });
+
+    test('après « Je l\'ai retrouvé », la même perte est rouverte avec la date et le lieu donnés', function () {
+        loseAgain($this->record, ['location' => 'Gare routière']);
+        $loss = $this->record->lossDeclarations()->sole();
+        markFound($loss);
+
+        loseAgain($this->record, ['location' => 'Université', 'city' => 'Koudougou']);
+
+        expect($this->record->lossDeclarations()->count())->toBe(1)
+            ->and($loss->fresh()->status)->toBe(DeclarationStatus::Searching)
+            ->and($loss->fresh()->location)->toBe('Université')
+            ->and($loss->fresh()->city)->toBe('Koudougou');
+    });
+
+    test('après une restitution, une nouvelle perte est créée', function () {
+        loseAgain($this->record);
+        $this->record->lossDeclarations()->sole()->forceFill(['status' => DeclarationStatus::Returned])->save();
+        $this->record->refresh()->forceFill(['status' => DeclarationStatus::Owned])->save();
+
+        loseAgain($this->record)->assertSessionHasNoErrors();
+
+        expect($this->record->lossDeclarations()->count())->toBe(2);
+    });
+
+    test('la fenêtre est pré-remplie avec la date et le lieu de la dernière perte', function () {
+        loseAgain($this->record, ['location' => 'Gare routière', 'city' => 'Kaya', 'event_date' => '2026-09-01']);
+        markFound($this->record->lossDeclarations()->sole());
+
+        $this->actingAs($this->owner)->get('/citoyen/c-est-a-moi')
+            ->assertSee('value="Gare routière"', false)
+            ->assertSee('value="2026-09-01"', false)
+            ->assertSee('<option value="Kaya" selected>', false);
+    });
+
+    test('date, ville et lieu sont obligatoires', function () {
+        loseAgain($this->record, ['location' => '', 'city' => 'Paris', 'event_date' => now()->addDay()->toDateString()])
+            ->assertSessionHasErrorsIn('loseAgain'.$this->record->id, ['location', 'city', 'event_date']);
+
+        expect($this->record->fresh()->status)->toBe(DeclarationStatus::Owned);
+    });
+
+    test('déjà perdu : refusé ; fiche d\'un autre : interdit', function () {
+        loseAgain($this->record);
+        loseAgain($this->record)->assertSessionHasErrors(['status' => 'Cet objet est déjà déclaré perdu.']);
+
+        loseAgain(Declaration::factory()->mine()->create())->assertForbidden();
+    });
+});
+
+describe("historique de l'objet", function () {
+    test('chaque changement de statut est daté, le même depuis la fiche et depuis la perte', function () {
+        $record = Declaration::factory()->mine()->phone()->for($this->owner)->create(['title' => 'Tecno Camon']);
+
+        $this->travelTo(now()->subDays(2));
+        loseAgain($record, ['location' => 'Gare routière', 'city' => 'Kaya', 'event_date' => now()->toDateString()]);
+        $this->travelBack();
+        markFound($record->lossDeclarations()->sole());
+
+        expect(DeclarationEvent::pluck('type')->all())->toBe([DeclarationEventType::Declared, DeclarationEventType::MarkedFound]);
+
+        $expected = ['Historique', 'Déclaré perdu — Gare routière, Kaya', 'Déclaré retrouvé'];
+        $this->actingAs($this->owner)->get('/citoyen/c-est-a-moi')->assertSeeInOrder($expected);
+    });
+
+    test("un objet enregistré après avoir été retrouvé garde l'historique de sa perte", function () {
+        $loss = Declaration::factory()->lost()->phone()->for($this->owner)->create(['title' => 'iPhone 13', 'photo_path' => 'declarations/iphone.jpg']);
+        $loss->recordEvent(DeclarationEventType::Declared, $this->owner, $loss->placeData());
+
+        markFound($loss);
+
+        $this->actingAs($this->owner)->get('/citoyen/c-est-a-moi')->assertSeeInOrder([
+            'Déclaré perdu', 'Déclaré retrouvé', "Enregistré dans C'est à moi après avoir été retrouvé",
+        ]);
+    });
+
+    test("une déclaration publiée depuis le formulaire commence son historique", function () {
+        $this->actingAs($this->owner)->post(route('citizen.declare.store'), [
+            'type' => 'found', 'category' => 'phone', 'title' => 'Téléphone noir', 'identifier' => '356938035643809',
+            'description' => 'Trouvé au marché', 'event_date' => now()->toDateString(), 'city' => 'Ouagadougou', 'location' => 'Marché',
+        ])->assertSessionHasNoErrors();
+
+        $this->actingAs($this->owner)->get('/citoyen/objets-trouves')->assertSee('Déclaré trouvé — Marché, Ouagadougou');
+    });
+});
+
+test("après une restitution, le formulaire pré-rempli rattache la perte à la nouvelle fiche", function () {
+    $loss = Declaration::factory()->lost()->phone()->for($this->owner)->create(['title' => 'iPhone 13', 'identifier' => null, 'status' => DeclarationStatus::Returned]);
+
+    $this->actingAs($this->owner)->get(route('citizen.declare', ['type' => 'mine', 'from_lost' => $loss->id]))
+        ->assertSee('name="from_lost_id" value="'.$loss->id.'"', false);
+
+    $this->actingAs($this->owner)->post(route('citizen.declare.store'), [
+        'type' => 'mine', 'category' => 'phone', 'title' => 'iPhone 13', 'identifier' => '356938035643809',
+        'photo' => UploadedFile::fake()->image('facture.jpg'), 'from_lost_id' => $loss->id,
+    ])->assertSessionHasNoErrors();
+
+    expect($loss->fresh()->mineDeclaration->identifier)->toBe('356938035643809');
+    $this->actingAs($this->owner)->get('/citoyen/objets-perdus')->assertDontSee('iPhone 13');
+
+    // Une seule fois
+    $this->actingAs($this->owner)->post(route('citizen.declare.store'), [
+        'type' => 'mine', 'category' => 'phone', 'title' => 'iPhone 13', 'identifier' => '490154203237518',
+        'photo' => UploadedFile::fake()->image('facture.jpg'), 'from_lost_id' => $loss->id,
+    ])->assertSessionHasErrors('from_lost_id');
+});

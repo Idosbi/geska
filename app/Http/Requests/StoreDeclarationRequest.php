@@ -51,6 +51,7 @@ class StoreDeclarationRequest extends FormRequest
             'type' => ['required', Rule::enum(DeclarationType::class)],
             'category' => ['required', Rule::enum(Category::class)],
             'from_mine_id' => ['nullable', 'integer'],
+            'from_lost_id' => ['nullable', 'integer'],
 
             'id_document_type' => $isIdDocument ? ['required', Rule::enum(IdDocumentType::class)] : ['prohibited'],
             'title' => $isIdDocument ? ['prohibited'] : ['required', 'string', 'max:190'],
@@ -83,6 +84,12 @@ class StoreDeclarationRequest extends FormRequest
 
             if (! $category->allowsType($type)) {
                 $validator->errors()->add('category', "Une pièce d'identité ne peut être déclarée que perdue ou trouvée.");
+
+                return;
+            }
+
+            if ($this->filled('from_lost_id') && ! $this->fromLost()) {
+                $validator->errors()->add('from_lost_id', "Cette perte ne peut plus être enregistrée dans « C'est à moi ».");
 
                 return;
             }
@@ -122,6 +129,24 @@ class StoreDeclarationRequest extends FormRequest
             ->ofType(DeclarationType::Mine)
             ->where('status', DeclarationStatus::Owned)
             ->find($this->integer('from_mine_id')));
+    }
+
+    /**
+     * Perte d'origine d'une fiche "C'est à moi" (objet retrouvé ou restitué) :
+     * au citoyen, close, sans fiche, jamais une pièce d'identité.
+     */
+    public function fromLost(): ?Declaration
+    {
+        if (! $this->filled('from_lost_id') || $this->input('type') !== DeclarationType::Mine->value) {
+            return null;
+        }
+
+        return once(fn () => $this->user()->declarations()
+            ->ofType(DeclarationType::Lost)
+            ->whereIn('status', [DeclarationStatus::Found, DeclarationStatus::Returned])
+            ->where('category', '!=', Category::IdDocument)
+            ->whereNull('mine_declaration_id')
+            ->find($this->integer('from_lost_id')));
     }
 
     private function hasActiveLoss(Category $category, string $identifier): bool

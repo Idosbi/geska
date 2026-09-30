@@ -45,6 +45,7 @@ class DeclareController extends Controller
                 ->ofType(DeclarationType::Lost)
                 ->whereIn('status', [DeclarationStatus::Found, DeclarationStatus::Returned])
                 ->where('category', '!=', Category::IdDocument)
+                ->whereNull('mine_declaration_id')
                 ->find($request->integer('from_lost'));
         }
 
@@ -72,6 +73,7 @@ class DeclareController extends Controller
             $request->validated(),
             $request->file('photo'),
             $request->fromMine(),
+            $request->fromLost(),
         );
 
         $listRoute = match ($declaration->type) {

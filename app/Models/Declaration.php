@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\Category;
+use App\Enums\DeclarationEventType;
 use App\Enums\DeclarationStatus;
 use App\Enums\DeclarationType;
 use App\Enums\IdDocumentType;
@@ -15,6 +16,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
 
 /**
@@ -119,6 +121,56 @@ class Declaration extends Model
     public function confirmSubject(): array
     {
         return ['name' => $this->title, 'idLabel' => $this->identifierLabel(), 'idValue' => $this->identifier];
+    }
+
+    /**
+     * Ajoute une ligne à l'historique de l'objet.
+     *
+     * @param array<string, mixed>|null $data
+     */
+    public function recordEvent(DeclarationEventType $type, ?User $actor = null, ?array $data = null): DeclarationEvent
+    {
+        $event = new DeclarationEvent;
+        $event->forceFill([
+            'declaration_id' => $this->id,
+            'type' => $type,
+            'actor_id' => $actor?->id,
+            'data' => $data,
+            'created_at' => now(),
+        ])->save();
+
+        return $event;
+    }
+
+    /** Lieu et date de la perte ou de la découverte, pour l'historique */
+    public function placeData(): array
+    {
+        return array_filter([
+            'city' => $this->city,
+            'location' => $this->location,
+            'event_date' => $this->event_date?->toDateString(),
+        ]);
+    }
+
+    /**
+     * Historique de l'OBJET, pas seulement de cette déclaration : une fiche
+     * C'est à moi et toutes ses pertes forment un seul objet, dont l'historique
+     * est le même quelle que soit la liste d'où on l'ouvre.
+     *
+     * @return Collection<int, DeclarationEvent>
+     */
+    public function objectHistory(): Collection
+    {
+        $record = $this->type === DeclarationType::Mine ? $this : $this->mineDeclaration;
+        $ids = $record
+            ? $record->lossDeclarations()->pluck('id')->push($record->id)
+            : collect([$this->id]);
+
+        return DeclarationEvent::with('declaration')
+            ->whereIn('declaration_id', $ids)
+            ->orderBy('created_at')
+            ->orderBy('id')
+            ->get();
     }
 
     /** Restitution en cours ou terminée de cette déclaration (côté perte ou côté objet trouvé) */

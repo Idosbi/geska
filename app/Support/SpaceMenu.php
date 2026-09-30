@@ -2,36 +2,47 @@
 
 namespace App\Support;
 
+use App\Enums\DeclarationStatus;
 use App\Enums\DeclarationType;
 use App\Enums\Role;
 use App\Models\ContactMessage;
 use App\Models\User;
 
 /**
- * Entrées de la sidebar de chaque espace, par rôle : une seule source de
- * vérité (docs/regles-et-parcours.md, section 12). L'espace autorité
- * réutilisera le même layout avec sa propre liste.
+ * Sidebar de chaque espace, par rôle : une seule source de vérité
+ * (docs/regles-et-parcours.md, section 12). L'espace autorité réutilisera le
+ * même layout avec sa propre liste.
  *
+ * Le menu est une liste de blocs : ['title' => ?string, 'items' => [...]].
  * Chaque entrée : key (comparée à la page active), label, icon (Lucide),
  * route, count (compteur optionnel, voir counts()).
  */
 final class SpaceMenu
 {
     /**
-     * @return list<array{key: string, label: string, icon: string, route: string, count?: string}>
+     * @return list<array{title: ?string, items: list<array{key: string, label: string, icon: string, route: string, count?: string}>}>
      */
     public static function for(User $user): array
     {
         return match ($user->role) {
             Role::Citizen => [
-                ['key' => 'overview',     'label' => "Vue d'ensemble", 'icon' => 'layout-dashboard', 'route' => 'citizen.home'],
-                ['key' => 'lost',         'label' => 'Objets perdus',  'icon' => 'search',           'route' => 'citizen.lost',     'count' => 'lost'],
-                ['key' => 'found',        'label' => 'Objets trouvés', 'icon' => 'package-check',    'route' => 'citizen.found',    'count' => 'found'],
-                ['key' => 'mine',         'label' => "C'est à moi",    'icon' => 'badge-check',      'route' => 'citizen.mine',     'count' => 'mine'],
-                ['key' => 'history',      'label' => 'Historique',     'icon' => 'history',          'route' => 'citizen.history'],
-                ['key' => 'messages',     'label' => 'Messages',       'icon' => 'inbox',            'route' => 'citizen.messages', 'count' => 'messages'],
-                ['key' => 'settings',     'label' => 'Paramètres',     'icon' => 'settings',         'route' => 'citizen.settings'],
-                ['key' => 'testimonial',  'label' => 'Mon avis',       'icon' => 'star',             'route' => 'citizen.testimonial'],
+                ['title' => null, 'items' => [
+                    ['key' => 'overview', 'label' => "Vue d'ensemble", 'icon' => 'layout-dashboard', 'route' => 'citizen.home'],
+                ]],
+                ['title' => 'Mes objets', 'items' => [
+                    ['key' => 'lost', 'label' => 'Objets perdus', 'icon' => 'search', 'route' => 'citizen.lost', 'count' => 'lost'],
+                    ['key' => 'mine', 'label' => "C'est à moi", 'icon' => 'badge-check', 'route' => 'citizen.mine', 'count' => 'mine'],
+                ]],
+                ['title' => 'Objets trouvés', 'items' => [
+                    ['key' => 'found', 'label' => 'Objets trouvés', 'icon' => 'package-check', 'route' => 'citizen.found', 'count' => 'found'],
+                    ['key' => 'returned', 'label' => 'Objets restitués', 'icon' => 'handshake', 'route' => 'citizen.returned', 'count' => 'returned'],
+                ]],
+                ['title' => null, 'items' => [
+                    ['key' => 'messages', 'label' => 'Messages', 'icon' => 'inbox', 'route' => 'citizen.messages', 'count' => 'messages'],
+                    ['key' => 'help', 'label' => 'Aide et support', 'icon' => 'life-buoy', 'route' => 'citizen.help'],
+                    ['key' => 'settings', 'label' => 'Paramètres', 'icon' => 'settings', 'route' => 'citizen.settings'],
+                    ['key' => 'testimonial', 'label' => 'Mon avis', 'icon' => 'star', 'route' => 'citizen.testimonial'],
+                ]],
             ],
             default => [],
         };
@@ -44,19 +55,20 @@ final class SpaceMenu
     }
 
     /**
-     * Compteurs de la sidebar. "Objets perdus" ne compte que les pertes en
-     * cours : un objet retrouvé ou restitué quitte la liste (section 5).
+     * Compteurs de la sidebar : les pertes en cours, les objets trouvés en
+     * attente de leur propriétaire, les objets restitués, les messages non lus.
      *
-     * Messages : seulement les non lus.
-     *
-     * @return array{lost: int, found: int, mine: int, messages: int}
+     * @return array{lost: int, mine: int, found: int, returned: int, messages: int}
      */
     public static function counts(User $user): array
     {
+        $found = fn () => $user->declarations()->ofType(DeclarationType::Found);
+
         return [
             'lost' => $user->declarations()->activeLoss()->count(),
-            'found' => $user->declarations()->ofType(DeclarationType::Found)->count(),
             'mine' => $user->declarations()->ofType(DeclarationType::Mine)->count(),
+            'found' => $found()->whereIn('status', [DeclarationStatus::Found, DeclarationStatus::InProgress])->count(),
+            'returned' => $found()->where('status', DeclarationStatus::Returned)->count(),
             'messages' => ContactMessage::receivedBy($user)->unread()->count(),
         ];
     }

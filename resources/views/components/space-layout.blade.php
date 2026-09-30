@@ -47,8 +47,13 @@
                     <x-application-logo class="text-2xl" />
                 </a>
 
-                <nav class="flex-1 overflow-y-auto px-4 py-6 space-y-1" aria-label="Menu de l'espace">
-                    @foreach ($menu as $item)
+                <nav class="flex-1 overflow-y-auto px-4 py-6 space-y-5" aria-label="Menu de l'espace">
+                    @foreach ($menu as $section)
+                    <div class="space-y-1">
+                    @if ($section['title'])
+                        <p class="px-3.5 pb-1 text-[11px] font-semibold uppercase tracking-wider text-gray-400">{{ $section['title'] }}</p>
+                    @endif
+                    @foreach ($section['items'] as $item)
                         @php $isActive = $item['key'] === $active; @endphp
                         <a href="{{ route($item['route']) }}" data-menu="{{ $item['key'] }}"
                            @if ($isActive) aria-current="page" @endif
@@ -63,6 +68,8 @@
                                 <span class="ml-auto text-xs text-gray-400">{{ $counts[$item['count']] }}</span>
                             @endisset
                         </a>
+                    @endforeach
+                    </div>
                     @endforeach
                 </nav>
 

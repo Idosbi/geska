@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\Category;
+use App\Enums\DeclarationEventType;
 use App\Enums\DeclarationStatus;
 use App\Enums\DeclarationType;
 use App\Enums\IdDocumentType;
@@ -28,9 +29,9 @@ final class CreateDeclaration
     /**
      * @param array<string, mixed> $data champs validés
      */
-    public function handle(User $user, array $data, ?UploadedFile $photo = null, ?Declaration $fromMine = null): Declaration
+    public function handle(User $user, array $data, ?UploadedFile $photo = null, ?Declaration $fromMine = null, ?Declaration $fromLost = null): Declaration
     {
-        $declaration = DB::transaction(function () use ($user, $data, $photo, $fromMine) {
+        $declaration = DB::transaction(function () use ($user, $data, $photo, $fromMine, $fromLost) {
             $type = DeclarationType::from($data['type']);
             $category = $fromMine?->category ?? Category::from($data['category']);
             $documentType = isset($data['id_document_type']) ? IdDocumentType::from($data['id_document_type']) : null;
@@ -62,6 +63,15 @@ final class CreateDeclaration
             }
 
             $declaration->save();
+
+            // Objet retrouvé ou restitué enregistré dans "C'est à moi" : la perte
+            // est rattachée à la fiche (elle quitte Objets perdus, historique commun)
+            if ($type === DeclarationType::Mine && $fromLost) {
+                $fromLost->mineDeclaration()->associate($declaration)->save();
+                $declaration->recordEvent(DeclarationEventType::RegisteredAsMine, $user);
+            } else {
+                $declaration->recordEvent(DeclarationEventType::Declared, $user, $declaration->placeData());
+            }
 
             // La fiche passe "Perdu" tant que la perte est en cours (section 5)
             if ($declaration->mineDeclaration) {

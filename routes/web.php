@@ -1,10 +1,8 @@
 <?php
 
-use App\Enums\DeclarationType;
 use App\Http\Controllers\Citizen\AccountController;
 use App\Http\Controllers\Citizen\DeclarationController;
 use App\Http\Controllers\Citizen\DeclareController;
-use App\Http\Controllers\Citizen\HistoryController;
 use App\Http\Controllers\Citizen\MessageController;
 use App\Http\Controllers\Citizen\OverviewController;
 use App\Http\Controllers\Citizen\ProfileController;
@@ -33,26 +31,26 @@ Route::middleware('auth')->group(function () {
 Route::middleware(['auth', 'role:citizen'])->prefix('citoyen')->name('citizen.')->group(function () {
     Route::get('/', OverviewController::class)->name('home');
 
-    // Listes en cartes (une route par type, même contrôleur)
-    Route::get('objets-perdus', [DeclarationController::class, 'index'])->defaults('type', DeclarationType::Lost->value)->name('lost');
-    Route::get('objets-trouves', [DeclarationController::class, 'index'])->defaults('type', DeclarationType::Found->value)->name('found');
-    Route::get('c-est-a-moi', [DeclarationController::class, 'index'])->defaults('type', DeclarationType::Mine->value)->name('mine');
+    // Listes en cartes (une route par liste, même contrôleur)
+    Route::get('objets-perdus', [DeclarationController::class, 'index'])->defaults('list', 'lost')->name('lost');
+    Route::get('c-est-a-moi', [DeclarationController::class, 'index'])->defaults('list', 'mine')->name('mine');
+    Route::get('objets-trouves', [DeclarationController::class, 'index'])->defaults('list', 'found')->name('found');
+    Route::get('objets-restitues', [DeclarationController::class, 'index'])->defaults('list', 'returned')->name('returned');
     Route::delete('declarations/{declaration}', [DeclarationController::class, 'destroy'])->name('declarations.destroy');
 
-    // Cycle de vie : correspondances, restitution, retrouvé / remis en recherche
+    // Cycle de vie : correspondances, restitution, "Je l'ai retrouvé" / "Je l'ai perdu"
     Route::post('declarations/{declaration}/correspondances/{found}/ecarter', [RestitutionController::class, 'dismiss'])->name('matches.dismiss');
     Route::post('declarations/{declaration}/correspondances/{found}/c-est-mon-objet', [RestitutionController::class, 'claim'])->name('matches.claim');
     Route::post('restitutions/{restitution}/confirmer', [RestitutionController::class, 'confirm'])->name('restitutions.confirm');
     Route::post('declarations/{declaration}/retrouve', [RestitutionController::class, 'markFound'])->name('declarations.mark-found');
-    Route::post('declarations/{declaration}/remettre-en-recherche', [RestitutionController::class, 'reopen'])->name('declarations.reopen');
+    Route::post('declarations/{declaration}/perdu', [RestitutionController::class, 'loseAgain'])->name('declarations.lose-again');
 
     // Nouvelle déclaration
     Route::get('declarer', [DeclareController::class, 'create'])->name('declare');
     Route::post('declarer', [DeclareController::class, 'store'])->name('declare.store');
     Route::get('declarer/fiche-a-moi', [DeclareController::class, 'lookupMine'])->name('declare.lookup-mine');
 
-    // Historique et messages reçus
-    Route::get('historique', HistoryController::class)->name('history');
+    // Messages reçus
     Route::get('messages', [MessageController::class, 'index'])->name('messages');
     Route::post('messages/{message}/lu', [MessageController::class, 'markRead'])->name('messages.read');
 

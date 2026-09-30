@@ -4,8 +4,9 @@
     @php
         $statCards = [
             ['key' => 'lost', 'label' => 'Objets perdus', 'icon' => 'search', 'route' => 'citizen.lost', 'box' => 'bg-red-100', 'color' => 'text-red-600'],
-            ['key' => 'found', 'label' => 'Objets trouvés', 'icon' => 'package-check', 'route' => 'citizen.found', 'box' => 'bg-green-100', 'color' => 'text-green-600'],
             ['key' => 'mine', 'label' => "C'est à moi", 'icon' => 'badge-check', 'route' => 'citizen.mine', 'box' => 'bg-blue-100', 'color' => 'text-blue-600'],
+            ['key' => 'found', 'label' => 'Objets trouvés', 'icon' => 'package-check', 'route' => 'citizen.found', 'box' => 'bg-green-100', 'color' => 'text-green-600'],
+            ['key' => 'returned', 'label' => 'Objets restitués', 'icon' => 'handshake', 'route' => 'citizen.returned', 'box' => 'bg-amber-100', 'color' => 'text-amber-600'],
         ];
         // Libellé et exemple du champ numéro selon la catégorie (mis à jour par Alpine)
         $identifierFields = collect(Category::cases())->mapWithKeys(fn (Category $c) => [
@@ -67,7 +68,7 @@
     </section>
 
     {{-- Compteurs --}}
-    <div class="grid grid-cols-1 sm:grid-cols-3 gap-6">
+    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-6">
         @foreach ($statCards as $card)
             <a href="{{ route($card['route']) }}" class="bg-white rounded-2xl shadow-lg p-6 hover:shadow-xl transition-shadow flex items-center gap-4">
                 <div class="w-14 h-14 rounded-xl flex items-center justify-center {{ $card['box'] }}">

@@ -9,10 +9,12 @@ use App\Services\LossRecovery;
 use App\Services\RestitutionService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 /**
- * Actions sur le cycle de vie d'un objet (docs/regles-et-parcours.md, sections 5 à 7) :
- * correspondances, restitution à double validation, "Retrouvé" / "Remettre en recherche".
+ * Actions sur le cycle de vie d'un objet, depuis sa fenêtre de détail
+ * (docs/regles-et-parcours.md, sections 5 à 7) : correspondances, restitution
+ * à double validation, "Je l'ai retrouvé" / "Je l'ai perdu".
  * Les règles sont dans RestitutionService et LossRecovery.
  */
 class RestitutionController extends Controller
@@ -40,20 +42,32 @@ class RestitutionController extends Controller
             : "Confirmé — en attente de la confirmation de l'autre partie.");
     }
 
+    /** "Je l'ai retrouvé" : photo et numéro demandés si la fiche C'est à moi doit être créée */
     public function markFound(Request $request, Declaration $declaration, LossRecovery $recovery): RedirectResponse
     {
-        $suggestRecord = $recovery->markFound($request->user(), $declaration);
+        $request->validateWithBag('markFound'.$declaration->id, [
+            'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:'.config('geska.photo_max_kb')],
+            'identifier' => ['nullable', 'string', 'max:64'],
+        ]);
 
-        $response = back()->with('status', 'Objet retrouvé : il est maintenant dans votre Historique.');
+        $record = $recovery->markFound($request->user(), $declaration, $request->file('photo'), $request->input('identifier'));
 
-        // Pas de fiche C'est à moi : on propose de l'y enregistrer
-        return $suggestRecord ? $response->with('suggest_record', $declaration->id) : $response;
+        return back()->with('status', $record
+            ? "Objet retrouvé : il est de nouveau dans C'est à moi."
+            : 'Pièce marquée retrouvée.');
     }
 
-    public function reopen(Request $request, Declaration $declaration, LossRecovery $recovery): RedirectResponse
+    /** "Je l'ai perdu" sur une fiche C'est à moi, avec la date et le lieu de la perte */
+    public function loseAgain(Request $request, Declaration $declaration, LossRecovery $recovery): RedirectResponse
     {
-        $recovery->reopen($request->user(), $declaration);
+        $place = $request->validateWithBag('loseAgain'.$declaration->id, [
+            'event_date' => ['required', 'date', 'before_or_equal:today'],
+            'city' => ['required', Rule::in(config('geska.cities'))],
+            'location' => ['required', 'string', 'max:190'],
+        ]);
 
-        return back()->with('status', 'Objet remis en recherche.');
+        $recovery->loseAgain($request->user(), $declaration, $place);
+
+        return back()->with('status', 'Objet déclaré perdu : il apparaît dans Objets perdus.');
     }
 }

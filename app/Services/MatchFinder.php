@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\Category;
+use App\Enums\DeclarationEventType;
 use App\Enums\DeclarationStatus;
 use App\Enums\DeclarationType;
 use App\Models\Declaration;
@@ -32,6 +33,8 @@ final class MatchFinder
 
         foreach ($matches as $match) {
             [$lost, $found] = $declaration->type === DeclarationType::Lost ? [$declaration, $match] : [$match, $declaration];
+            $lost->recordEvent(DeclarationEventType::MatchFound, data: ['with' => $found->title]);
+            $found->recordEvent(DeclarationEventType::MatchFound, data: ['with' => $lost->title]);
             $lost->user->notify(new MatchFound($lost, $found));
         }
 

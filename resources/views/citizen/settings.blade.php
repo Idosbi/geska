@@ -3,8 +3,6 @@
     $sections = [
         ['title' => 'Gérer mon compte', 'icon' => 'user-cog', 'route' => 'citizen.account',
          'text' => 'Adresse email, numéro de téléphone, mot de passe et moyen de recevoir vos notifications.'],
-        ['title' => 'Aide et support', 'icon' => 'life-buoy', 'route' => 'citizen.help',
-         'text' => "Questions fréquentes et contact avec l'équipe GesKa."],
     ];
 @endphp
 

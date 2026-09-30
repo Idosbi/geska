@@ -7,51 +7,70 @@ use App\Enums\DeclarationType;
 use App\Http\Controllers\Controller;
 use App\Models\Declaration;
 use App\Services\MatchFinder;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 
 /**
- * Listes Objets perdus / Objets trouvés / C'est à moi (cartes) et suppression
- * (docs/regles-et-parcours.md, sections 4, 5 et 12).
+ * Listes de l'espace citoyen, en cartes (docs/regles-et-parcours.md, sections 4, 5 et 12).
+ * Chaque objet n'apparaît qu'à un endroit, sauf une fiche C'est à moi perdue,
+ * visible dans C'est à moi (badge "Perdu") ET dans Objets perdus.
  */
 class DeclarationController extends Controller
 {
-    /** Textes de chaque liste */
+    /** Textes et type de déclaration de chaque liste */
     private const LISTS = [
         'lost' => [
+            'type' => DeclarationType::Lost,
             'title' => 'Objets perdus',
-            'intro' => 'Vos pertes en cours. Un objet retrouvé ou restitué passe dans votre Historique.',
+            'intro' => "Vos pertes en cours. Un objet retrouvé revient dans C'est à moi.",
             'empty' => 'Aucune perte en cours',
         ],
-        'found' => [
-            'title' => 'Objets trouvés',
-            'intro' => 'Les objets que vous avez déclarés trouvés.',
-            'empty' => 'Aucun objet trouvé déclaré',
-        ],
         'mine' => [
+            'type' => DeclarationType::Mine,
             'title' => "C'est à moi",
             'intro' => 'Vos objets enregistrés comme vous appartenant, avec leur preuve de possession.',
             'empty' => 'Aucun objet enregistré comme vôtre',
         ],
+        'found' => [
+            'type' => DeclarationType::Found,
+            'title' => 'Objets trouvés',
+            'intro' => 'Les objets que vous avez trouvés et qui attendent leur propriétaire.',
+            'empty' => 'Aucun objet trouvé en attente',
+        ],
+        'returned' => [
+            'type' => DeclarationType::Found,
+            'title' => 'Objets restitués',
+            'intro' => 'Les objets que vous avez trouvés et rendus à leur propriétaire. Merci !',
+            'empty' => 'Aucun objet restitué pour le moment',
+        ],
     ];
 
-    public function index(Request $request, DeclarationType $type, MatchFinder $matchFinder): View
+    public function index(Request $request, string $list, MatchFinder $matchFinder): View
     {
-        $query = $request->user()->declarations()->latest()
-            // Restitution de chaque carte, avec l'autre partie (coordonnées pendant la remise)
-            ->with(['restitutionAsLost.foundDeclaration.user', 'restitutionAsFound.lostDeclaration.user']);
+        $config = self::LISTS[$list];
 
-        // Objets perdus : seules les pertes en cours (section 5)
-        $type === DeclarationType::Lost
-            ? $query->activeLoss()
-            : $query->ofType($type);
+        $query = $request->user()->declarations()
+            ->ofType($config['type'])
+            ->latest()
+            ->with(['restitutionAsLost.foundDeclaration.user', 'restitutionAsFound.lostDeclaration.user', 'mineDeclaration']);
+
+        match ($list) {
+            // Pertes en cours, et pertes closes sans fiche C'est à moi (pièce
+            // d'identité, restitution pas encore enregistrée) pour ne rien perdre de vue
+            'lost' => $query->where(fn (Builder $q) => $q
+                ->whereIn('status', [DeclarationStatus::Searching, DeclarationStatus::InProgress])
+                ->orWhereNull('mine_declaration_id')),
+            'found' => $query->whereIn('status', [DeclarationStatus::Found, DeclarationStatus::InProgress]),
+            'returned' => $query->where('status', DeclarationStatus::Returned),
+            default => null,
+        };
 
         $declarations = $query->get();
 
-        // Correspondances possibles des pertes encore recherchées, visibles sur
-        // la carte (pas seulement via la notification, section 6)
+        // Correspondances possibles des pertes encore recherchées (section 6)
         foreach ($declarations as $declaration) {
             $declaration->setRelation('matches', $declaration->status === DeclarationStatus::Searching
                 ? $matchFinder->find($declaration)
@@ -59,11 +78,10 @@ class DeclarationController extends Controller
         }
 
         return view('citizen.declarations.index', [
-            'type' => $type,
-            'texts' => self::LISTS[$type->value],
+            'list' => $list,
+            'type' => $config['type'],
+            'texts' => $config,
             'declarations' => $declarations,
-            // "Retrouvé" sans fiche C'est à moi : proposer de l'y enregistrer
-            'suggestRecord' => session('suggest_record') ? $request->user()->declarations()->find(session('suggest_record')) : null,
         ]);
     }
 

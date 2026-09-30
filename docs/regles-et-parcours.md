@@ -128,23 +128,34 @@ C'est à moi (owned) ──[« Je l'ai perdu »]──► Objets perdus (searchi
         └──[« Retrouvé » ou restitution terminée]────┘
 ```
 
-1. **« Je l'ai perdu »** (icône sur une carte C'est à moi) : ouvre le formulaire de perte
-   pré-rempli avec la fiche (catégorie, nom, description, numéro verrouillé, photo).
-   Seuls la date et le lieu restent à saisir. La photo de la fiche est reprise sauf si
-   une autre est choisie (elle devient alors visible dans « Parcourir »).
+1. **« Je l'ai perdu »** (fenêtre d'une fiche C'est à moi) : petite fenêtre avec la date,
+   la ville et le lieu, pré-remplis avec ceux de la dernière perte et modifiables. Si la
+   dernière perte avait été marquée retrouvée (erreur), elle est rouverte avec ces
+   informations ; sinon une nouvelle perte est créée à partir de la fiche (numéro,
+   photo, description). Le rapprochement est relancé.
+   Le formulaire complet reste possible (« Nouvelle déclaration » ou numéro reconnu).
 2. **Pendant la perte** : l'objet apparaît dans Objets perdus ; la fiche reste dans
-   C'est à moi avec le badge rouge « Perdu » et un lien vers la déclaration de perte ;
-   elle ne peut ni être supprimée ni redéclarée perdue.
+   C'est à moi avec le badge rouge « Perdu », un message « Objet perdu » et un lien vers
+   la déclaration de perte ; elle ne peut ni être supprimée ni redéclarée perdue.
 3. **Pré-remplissage à la saisie du numéro** : dans le formulaire de perte, si le numéro
    saisi est celui d'une de *ses* fiches C'est à moi actives, on **propose** (sans
    remplir d'office) « Utiliser ses informations ».
-4. **Retrouvé** (bouton sur la carte, ou restitution terminée) : la perte quitte Objets
-   perdus (elle reste dans l'Historique) et la fiche redevient « À moi ».
-5. **Remettre en recherche** (depuis l'Historique, en cas d'erreur) : la perte revient
-   dans Objets perdus, la fiche repasse « Perdu ». Refusé si une autre perte est déjà en
-   cours pour ce numéro.
-6. **Objet retrouvé sans fiche** : on propose « Enregistrer dans C'est à moi » —
-   formulaire pré-rempli, photo de preuve à fournir. Jamais pour une pièce d'identité.
+4. **« Je l'ai retrouvé »** (fenêtre d'une perte recherchée), après confirmation :
+   l'objet revient dans C'est à moi — sa fiche est réactivée, ou **créée
+   automatiquement** à partir de la perte. S'il manque la photo ou le numéro, ils sont
+   demandés dans la fenêtre de confirmation. Une pièce d'identité est seulement marquée
+   retrouvée (jamais de fiche).
+5. **Restitution terminée** : la fiche est réactivée, ou créée automatiquement si la perte
+   a une photo et un numéro (pas une pièce d'identité). Sinon la notification « Restitution
+   terminée » propose « Enregistrer dans C'est à moi » (formulaire pré-rempli, à compléter),
+   qui rattache la perte à la nouvelle fiche.
+6. **Où apparaît l'objet** : une perte close quitte Objets perdus dès que l'objet est dans
+   C'est à moi ; sans fiche (pièce d'identité, restitution pas encore enregistrée), elle
+   y reste avec son badge « Retrouvé » ou « Restitué ».
+7. **Historique de l'objet** : chaque changement (déclaré, correspondance, restitution
+   lancée / confirmée / terminée, retrouvé, remis à perdu, enregistré dans C'est à moi)
+   est inscrit avec sa date. Une fiche et toutes ses pertes partagent le même historique,
+   affiché dans la fenêtre de l'objet.
 
 Le compteur « Objets perdus » ne compte que les pertes en cours.
 
@@ -227,7 +238,7 @@ Le compteur « Objets perdus » ne compte que les pertes en cours.
 | Message reçu (« Contacter ») | déclarant | Messages |
 | Objet consulté après vérification | propriétaire de la déclaration | la liste du type |
 | Restitution lancée | trouveur | Objets trouvés |
-| Restitution terminée | les deux parties | C'est à moi (si fiche restaurée) ou Historique |
+| Restitution terminée | les deux parties | propriétaire : C'est à moi, ou le formulaire « Enregistrer dans C'est à moi » (pièce d'identité : Objets perdus) ; trouveur : Objets restitués |
 
 - La **cloche** du tableau de bord reçoit toujours tout (badge non lus, « Tout marquer
   lu »), et la Vue d'ensemble affiche les 5 dernières.
@@ -270,8 +281,8 @@ Le compteur « Objets perdus » ne compte que les pertes en cours.
 
 ### Menu (sidebar)
 
-Vue d'ensemble · Objets perdus · Objets trouvés · C'est à moi · Historique · Messages ·
-Paramètres · Mon avis. En bas : avatar + nom, lien « Voir mon profil », Déconnexion
+Vue d'ensemble · **Mes objets** (Objets perdus, C'est à moi) · **Objets trouvés** (Objets
+trouvés, Objets restitués) · Messages · Aide et support · Paramètres · Mon avis. En bas : avatar + nom, lien « Voir mon profil », Déconnexion
 (pas de « Retour au site » ; le logo mène à l'accueil). Pages sans entrée de menu : Mon
 profil, Modifier mon profil, Nouvelle déclaration, rubriques de Paramètres.
 
@@ -279,13 +290,13 @@ profil, Modifier mon profil, Nouvelle déclaration, rubriques de Paramètres.
 
 | Page | Contenu |
 |---|---|
-| Vue d'ensemble | carte profil (photo, nom, membre depuis — pas d'email), vérification rapide d'un numéro, 3 compteurs cliquables, « Nouvelle déclaration », 5 dernières notifications |
-| Objets perdus / trouvés / C'est à moi | **cartes, 3 par ligne** (2 tablette, 1 mobile) : photo ou icône de catégorie + badge de statut, titre, catégorie (« Pièce d'identité — CNIB »), lieu et date, numéro en gras, état de restitution ; pied : Détails + actions |
-| Historique | **liste chronologique** de toutes les déclarations ; « Remettre en recherche » sur une perte retrouvée |
+| Vue d'ensemble | carte profil (photo, nom, membre depuis — pas d'email), vérification rapide d'un numéro, 4 compteurs cliquables, « Nouvelle déclaration », 5 dernières notifications |
+| Objets perdus / C'est à moi / Objets trouvés / Objets restitués | **cartes, 3 par ligne** (2 tablette, 1 mobile) : photo ou icône de catégorie + badge de statut, titre, catégorie (« Pièce d'identité — CNIB »), lieu et date, numéro en gras, état de restitution. **Toute la carte ouvre la fenêtre de l'objet** : détails, actions permises (confirmer la remise, Je l'ai retrouvé, Je l'ai perdu, correspondances, coordonnées, supprimer), historique daté |
+| Objets restitués | les objets que j'ai trouvés **et** rendus (jamais mes propres pertes restituées) |
 | Messages | messages reçus via « Contacter », marquer lu, répondre par email |
 | Nouvelle déclaration | depuis une liste : type fixé ; depuis la Vue d'ensemble : choix J'ai perdu / J'ai trouvé / C'est à moi puis formulaire (le choix reste modifiable) ; formulaire adapté à la catégorie (pièce d'identité : type + numéro, pas de nom/description/photo ; libellé du lieu « où vous l'avez égarée » / « où le propriétaire peut la récupérer ») ; date du jour par défaut, jamais future ; Annuler ; retour à la liste avec « Déclaration enregistrée » |
-| Paramètres | cartes : Gérer mon compte, Aide et support ; « Supprimer mon compte » à part, en rouge |
-| Aide et support | lien FAQ + formulaire de contact de l'équipe (nom et email pré-remplis) |
+| Paramètres | carte Gérer mon compte ; « Supprimer mon compte » à part, en rouge |
+| Aide et support (entrée du menu) | questions fréquentes + formulaire de contact de l'équipe (nom et email pré-remplis) |
 
 ### Règles d'interface
 

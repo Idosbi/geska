@@ -24,13 +24,17 @@ beforeEach(function () {
     ]);
 });
 
-test('la sidebar affiche les 8 entrées du menu, Vue d\'ensemble active', function () {
+test('la sidebar affiche les entrées du menu en blocs, Vue d\'ensemble active', function () {
     $response = $this->actingAs($this->citizen)->get('/citoyen')->assertOk();
+    $html = $response->getContent();
+    $menu = substr($html, strpos($html, '<nav'), strpos($html, '</nav>') - strpos($html, '<nav'));
 
-    foreach (["Vue d'ensemble", 'Objets perdus', 'Objets trouvés', "C'est à moi", 'Historique', 'Messages', 'Paramètres', 'Mon avis'] as $label) {
-        $response->assertSee($label);
-    }
-    expect(activeMenu($response->getContent()))->toBe('overview');
+    preg_match_all('/data-menu="([a-z]+)"/', $menu, $keys);
+    expect($keys[1])->toBe(['overview', 'lost', 'mine', 'found', 'returned', 'messages', 'help', 'settings', 'testimonial'])
+        ->and($menu)->toContain('Mes objets')
+        ->and($menu)->toContain('Objets trouvés')
+        ->and($menu)->not->toContain('Historique');
+    expect(activeMenu($html))->toBe('overview');
     $response->assertSee('Voir mon profil')
         ->assertSee('Déconnexion')
         ->assertDontSee('Retour au site');
@@ -44,8 +48,9 @@ test('toutes les entrées du menu mènent à une page', function (string $url, s
     ['/citoyen/objets-perdus', 'lost'],
     ['/citoyen/objets-trouves', 'found'],
     ['/citoyen/c-est-a-moi', 'mine'],
-    ['/citoyen/historique', 'history'],
+    ['/citoyen/objets-restitues', 'returned'],
     ['/citoyen/messages', 'messages'],
+    ['/citoyen/aide', 'help'],
     ['/citoyen/parametres', 'settings'],
     ['/citoyen/mon-avis', 'testimonial'],
 ]);

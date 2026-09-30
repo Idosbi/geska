@@ -1,4 +1,4 @@
-{{-- Aide et support (rubrique de Paramètres) : questions fréquentes + message à l'équipe --}}
+{{-- Aide et support (entrée de la sidebar) : questions fréquentes + message à l'équipe --}}
 @php
     $faq = [
         ['q' => "Où trouver l'IMEI de mon téléphone ?",
@@ -16,12 +16,8 @@
     ];
 @endphp
 
-<x-space-layout title="Aide et support" active="settings">
+<x-space-layout title="Aide et support" active="help">
     <div class="max-w-2xl space-y-6">
-        <a href="{{ route('citizen.settings') }}" class="inline-flex items-center gap-1 text-sm text-gray-500 hover:text-gray-700">
-            <x-lucide name="chevron-left" class="w-4 h-4" /> Paramètres
-        </a>
-
         <section class="bg-white rounded-2xl shadow-lg p-6 md:p-8">
             <h2 class="text-lg font-bold text-gray-800 mb-4">Questions fréquentes</h2>
             <div class="divide-y divide-gray-100">

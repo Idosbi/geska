@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Enums\DeclarationEventType;
 use App\Enums\IdDocumentType;
 use App\Models\ContactMessage;
 use App\Models\Declaration;
@@ -86,6 +87,9 @@ class DatabaseSeeder extends Seeder
         Declaration::factory()->found()->idDocument(IdDocumentType::Passport)->for($police)->create(['is_official' => true]);
         Declaration::factory()->count(8)->lost()->create();
         Declaration::factory()->count(4)->found()->create();
+
+        // Premier événement de l'historique de chaque objet, comme à la publication
+        Declaration::all()->each(fn (Declaration $d) => $d->recordEvent(DeclarationEventType::Declared, $d->user, $d->placeData()));
 
         Testimonial::factory()->count(3)->create();
     }

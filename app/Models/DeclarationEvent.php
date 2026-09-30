@@ -1,0 +1,72 @@
+<?php
+
+namespace App\Models;
+
+use App\Enums\DeclarationEventType;
+use App\Enums\DeclarationType;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
+
+/**
+ * Une ligne de l'historique d'un objet. Le texte affiché dépend du type de
+ * déclaration et de qui regarde ("vous" / "l'autre partie").
+ *
+ * @property DeclarationEventType $type
+ * @property array<string, mixed>|null $data
+ */
+class DeclarationEvent extends Model
+{
+    public const UPDATED_AT = null;
+
+    /** Tout est déduit côté serveur */
+    protected $guarded = ['*'];
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'type' => DeclarationEventType::class,
+            'data' => 'array',
+        ];
+    }
+
+    /** @return BelongsTo<Declaration, $this> */
+    public function declaration(): BelongsTo
+    {
+        return $this->belongsTo(Declaration::class);
+    }
+
+    /** Texte de la ligne d'historique, vu par $viewer */
+    public function label(?User $viewer = null): string
+    {
+        $place = $this->placeText();
+        $isViewer = $viewer && $this->actor_id === $viewer->id;
+
+        return match ($this->type) {
+            DeclarationEventType::Declared => match ($this->declaration->type) {
+                DeclarationType::Lost => 'Déclaré perdu'.$place,
+                DeclarationType::Found => 'Déclaré trouvé'.$place,
+                DeclarationType::Mine => "Enregistré dans C'est à moi",
+            },
+            DeclarationEventType::MarkedFound => 'Déclaré retrouvé',
+            DeclarationEventType::LostAgain => 'Remis à perdu'.$place,
+            DeclarationEventType::RegisteredAsMine => "Enregistré dans C'est à moi après avoir été retrouvé",
+            DeclarationEventType::MatchFound => 'Correspondance trouvée'.(isset($this->data['with']) ? ' : « '.$this->data['with'].' »' : ''),
+            DeclarationEventType::RestitutionStarted => 'Restitution lancée',
+            DeclarationEventType::RestitutionConfirmed => $isViewer ? 'Vous avez confirmé la remise' : "L'autre partie a confirmé la remise",
+            DeclarationEventType::RestitutionCompleted => 'Restitution terminée',
+        };
+    }
+
+    /** " — Grand Marché, Ouagadougou (le 12 septembre 2026)" pour une perte ou une découverte */
+    private function placeText(): string
+    {
+        $where = collect([$this->data['location'] ?? null, $this->data['city'] ?? null])->filter()->join(', ');
+        $when = isset($this->data['event_date']) ? Carbon::parse($this->data['event_date'])->isoFormat('D MMMM YYYY') : null;
+
+        return ($where ? ' — '.$where : '').($when ? ' (le '.$when.')' : '');
+    }
+}

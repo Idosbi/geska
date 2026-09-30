@@ -237,13 +237,16 @@ describe("perte d'un objet enregistré dans C'est à moi", function () {
         $this->actingAs($this->citizen)->getJson($url('111111111111111'))->assertJson(['match' => null]);
     });
 
-    test('la carte de la fiche propose "Je l\'ai perdu", puis "Voir la déclaration de perte"', function () {
-        $this->actingAs($this->citizen)->get('/citoyen/c-est-a-moi')->assertSee("title=\"Je l'ai perdu\"", false);
+    test('la fiche propose "Je l\'ai perdu", puis reste visible avec le message "Objet perdu"', function () {
+        $loseAgain = route('citizen.declarations.lose-again', $this->record);
+        $this->actingAs($this->citizen)->get('/citoyen/c-est-a-moi')->assertSee($loseAgain, false);
 
         $this->record->forceFill(['status' => DeclarationStatus::Lost])->save();
         $this->actingAs($this->citizen)->get('/citoyen/c-est-a-moi')
-            ->assertDontSee("title=\"Je l'ai perdu\"", false)
-            ->assertSee('Voir la déclaration de perte');
+            ->assertSee('Tecno Camon')
+            ->assertDontSee($loseAgain, false)
+            ->assertSee('data-lost-record', false)
+            ->assertSee('voir la déclaration de perte');
     });
 });
 

@@ -23,6 +23,14 @@ beforeEach(function () {
     $this->found = Declaration::factory()->found()->phone()->for($this->finder)->create(['title' => 'Téléphone noir', 'identifier' => '356938035643809']);
 });
 
+function completeRestitution(): void
+{
+    claim();
+    $restitution = Restitution::sole();
+    test()->actingAs(test()->owner)->post(route('citizen.restitutions.confirm', $restitution));
+    test()->actingAs(test()->finder)->post(route('citizen.restitutions.confirm', $restitution));
+}
+
 function claim()
 {
     return test()->actingAs(test()->owner)->post(route('citizen.matches.claim', [test()->lost, test()->found]));
@@ -127,72 +135,52 @@ describe('restitution à double validation', function () {
             ->assertSessionHasErrors(['restitution' => 'Vous ne faites pas partie de cette restitution.']);
     });
 
-    test('après la restitution, la perte quitte Objets perdus', function () {
-        claim();
-        $restitution = Restitution::sole();
-        $this->actingAs($this->owner)->post(route('citizen.restitutions.confirm', $restitution));
-        $this->actingAs($this->finder)->post(route('citizen.restitutions.confirm', $restitution));
+    test("avec photo et numéro, l'objet restitué est enregistré tout seul dans C'est à moi", function () {
+        $this->lost->forceFill(['photo_path' => 'declarations/exemple-preuve.svg'])->save();
+        completeRestitution();
 
+        $record = $this->lost->fresh()->mineDeclaration;
+        expect($record)->not->toBeNull()
+            ->and($record->status)->toBe(DeclarationStatus::Owned)
+            ->and($record->identifier)->toBe('356938035643809');
+        Notification::assertSentTo($this->owner, RestitutionCompleted::class, fn ($n) => $n->link === route('citizen.mine', absolute: false));
         $this->actingAs($this->owner)->get('/citoyen/objets-perdus')->assertDontSee('iPhone 13');
-    });
-});
-
-describe('retrouvé / remis en recherche', function () {
-    test('"Retrouvé" : la perte quitte la liste et la fiche redevient "À moi"', function () {
-        $record = Declaration::factory()->mine()->phone()->for($this->owner)->create();
-        $record->forceFill(['status' => DeclarationStatus::Lost])->save();
-        $this->lost->mineDeclaration()->associate($record)->save();
-
-        $this->actingAs($this->owner)->from('/citoyen/objets-perdus')
-            ->post(route('citizen.declarations.mark-found', $this->lost))
-            ->assertSessionMissing('suggest_record');
-
-        expect($this->lost->fresh()->status)->toBe(DeclarationStatus::Found)
-            ->and($record->fresh()->status)->toBe(DeclarationStatus::Owned);
-        $this->actingAs($this->owner)->get('/citoyen/objets-perdus')->assertDontSee('iPhone 13');
+        $this->actingAs($this->owner)->get('/citoyen/c-est-a-moi')->assertSee('iPhone 13');
     });
 
-    test("sans fiche, on propose de l'enregistrer dans C'est à moi, formulaire pré-rempli", function () {
-        $this->actingAs($this->owner)->from('/citoyen/objets-perdus')
-            ->post(route('citizen.declarations.mark-found', $this->lost))
-            ->assertSessionHas('suggest_record', $this->lost->id);
+    test("sans photo, la notification propose de l'enregistrer, formulaire pré-rempli ; la perte reste visible", function () {
+        completeRestitution();
 
-        $this->actingAs($this->owner)->withSession(['suggest_record' => $this->lost->id])->get('/citoyen/objets-perdus')
-            ->assertSee("Enregistrer dans C'est à moi", false);
-        $this->actingAs($this->owner)->get(route('citizen.declare', ['type' => 'mine', 'from_lost' => $this->lost->id]))
-            ->assertSee('value="iPhone 13"', false)
-            ->assertSee('que vous avez retrouvé');
+        expect($this->lost->fresh()->mine_declaration_id)->toBeNull();
+        $link = route('citizen.declare', ['type' => 'mine', 'from_lost' => $this->lost->id], absolute: false);
+        Notification::assertSentTo($this->owner, RestitutionCompleted::class, fn ($n) => $n->link === $link);
+        $this->actingAs($this->owner)->get('/citoyen/objets-perdus')->assertSee('iPhone 13')->assertSee('Restitué');
+        $this->actingAs($this->owner)->get($link)
+            ->assertSee('value="iPhone 13"', false);
     });
 
-    test("jamais de proposition C'est à moi pour une pièce d'identité", function () {
-        $cnib = Declaration::factory()->lost()->idDocument(IdDocumentType::Cnib)->for($this->owner)->create();
+    test("jamais de fiche C'est à moi pour une pièce d'identité", function () {
+        $this->lost = Declaration::factory()->lost()->idDocument(IdDocumentType::Cnib)->for($this->owner)->create(['identifier' => 'B123456789']);
+        $this->found = Declaration::factory()->found()->idDocument(IdDocumentType::Cnib)->for($this->finder)->create(['identifier' => 'B123456789']);
+        completeRestitution();
 
-        $this->actingAs($this->owner)->post(route('citizen.declarations.mark-found', $cnib))->assertSessionMissing('suggest_record');
+        expect($this->lost->fresh()->mine_declaration_id)->toBeNull();
+        Notification::assertSentTo($this->owner, RestitutionCompleted::class, fn ($n) => $n->link === route('citizen.lost', absolute: false));
     });
 
-    test('remettre en recherche (erreur)', function () {
-        $this->actingAs($this->owner)->post(route('citizen.declarations.mark-found', $this->lost));
-        $this->actingAs($this->owner)->post(route('citizen.declarations.reopen', $this->lost))->assertSessionHas('status', 'Objet remis en recherche.');
+    test("le trouveur retrouve l'objet dans Objets restitués", function () {
+        completeRestitution();
 
-        expect($this->lost->fresh()->status)->toBe(DeclarationStatus::Searching);
+        Notification::assertSentTo($this->finder, RestitutionCompleted::class, fn ($n) => $n->link === route('citizen.returned', absolute: false));
+        $this->actingAs($this->finder)->get('/citoyen/objets-trouves')->assertDontSee('Téléphone noir');
+        $this->actingAs($this->finder)->get('/citoyen/objets-restitues')->assertSee('Téléphone noir');
     });
 
-    test('impossible de remettre en recherche si une autre perte est en cours pour ce numéro', function () {
-        $this->actingAs($this->owner)->post(route('citizen.declarations.mark-found', $this->lost));
-        Declaration::factory()->lost()->phone()->for($this->owner)->create(['identifier' => '356938035643809']);
+    test("l'historique de l'objet retrace la restitution", function () {
+        completeRestitution();
 
-        $this->actingAs($this->owner)->post(route('citizen.declarations.reopen', $this->lost))
-            ->assertSessionHasErrors(['status' => 'Une autre déclaration de perte est déjà en cours pour cet objet.']);
-    });
-
-    test("on ne peut pas marquer retrouvée la perte de quelqu'un d'autre", function () {
-        $this->actingAs($this->finder)->post(route('citizen.declarations.mark-found', $this->lost))->assertForbidden();
-    });
-
-    test('pas de "Retrouvé" pendant une restitution', function () {
-        claim();
-
-        $this->actingAs($this->owner)->post(route('citizen.declarations.mark-found', $this->lost))
-            ->assertSessionHasErrors(['status' => 'Cette perte ne peut plus être marquée retrouvée.']);
+        $this->actingAs($this->owner)->get('/citoyen/objets-perdus')->assertSeeInOrder([
+            'Restitution lancée', 'Vous avez confirmé la remise', 'Restitution terminée',
+        ]);
     });
 });
