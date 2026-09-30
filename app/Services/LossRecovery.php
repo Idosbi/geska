@@ -20,7 +20,8 @@ use Illuminate\Validation\ValidationException;
  *
  * - "Je l'ai retrouvé" (sur une perte) : l'objet revient dans C'est à moi —
  *   sa fiche est réactivée, ou créée (photo et numéro demandés s'ils manquent).
- *   Jamais de fiche pour une pièce d'identité.
+ *   Jamais de fiche pour une pièce d'identité. Refusé si un objet trouvé porte
+ *   le même numéro : la restitution à double validation est alors obligatoire.
  * - "Je l'ai perdu" (sur une fiche C'est à moi) : avec la date et le lieu. Si la
  *   dernière perte avait été marquée retrouvée (erreur), elle est rouverte ;
  *   sinon une nouvelle perte est créée. Le rapprochement est relancé.
@@ -41,6 +42,15 @@ final class LossRecovery
         $this->ensureOwn($user, $loss, DeclarationType::Lost);
         if ($loss->status !== DeclarationStatus::Searching) {
             throw ValidationException::withMessages(['status' => 'Cette perte ne peut plus être marquée retrouvée.']);
+        }
+
+        // Un objet trouvé porte le même numéro : c'est forcément lui, la remise
+        // doit être validée par les deux parties (restitution), pas par le seul propriétaire
+        $sameNumber = $loss->identifier
+            ? $this->matchFinder->find($loss)->firstWhere('identifier', $loss->identifier)
+            : null;
+        if ($sameNumber) {
+            throw ValidationException::withMessages(['status' => "Un objet trouvé porte le même numéro : lancez la restitution avec la personne qui l'a trouvé (« C'est mon objet »)."]);
         }
 
         $record = $loss->mineDeclaration;
@@ -88,6 +98,8 @@ final class LossRecovery
             'type' => DeclarationType::Mine,
             'category' => $loss->category,
             'title' => $loss->title,
+            'brand' => $loss->brand,
+            'model' => $loss->model,
             'identifier' => $identifier,
             'description' => $loss->description,
         ]);
@@ -126,6 +138,8 @@ final class LossRecovery
                     'type' => DeclarationType::Lost,
                     'category' => $record->category,
                     'title' => $record->title,
+                    'brand' => $record->brand,
+                    'model' => $record->model,
                     'identifier' => $record->identifier,
                     'description' => $record->description,
                     ...$place,

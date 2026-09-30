@@ -20,6 +20,12 @@ return [
     // Photos (déclarations, avatars) : taille maximale en kilo-octets
     'photo_max_kb' => 2048,
 
+    // Marques proposées dans le formulaire de déclaration (saisie libre possible)
+    'brands' => [
+        'phone' => ['Tecno', 'Infinix', 'Itel', 'Samsung', 'Apple', 'Xiaomi', 'Huawei', 'Oppo', 'Realme', 'Nokia'],
+        'computer' => ['HP', 'Dell', 'Lenovo', 'Apple', 'Asus', 'Acer', 'Toshiba', 'Microsoft', 'MSI'],
+    ],
+
     // Coordonnées publiques de l'équipe (pied de page, page Contact)
     'contact' => [
         'email' => env('GESKA_CONTACT_EMAIL', 'contact@geska.bf'),

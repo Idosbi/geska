@@ -54,7 +54,10 @@ class StoreDeclarationRequest extends FormRequest
             'from_lost_id' => ['nullable', 'integer'],
 
             'id_document_type' => $isIdDocument ? ['required', Rule::enum(IdDocumentType::class)] : ['prohibited'],
-            'title' => $isIdDocument ? ['prohibited'] : ['required', 'string', 'max:190'],
+            // Téléphone / ordinateur : marque obligatoire, modèle facultatif pour un objet trouvé
+            // (celui qui le trouve ne connaît pas toujours le modèle exact)
+            'brand' => $isIdDocument ? ['prohibited'] : ['required', 'string', 'max:60'],
+            'model' => $isIdDocument ? ['prohibited'] : [$type === DeclarationType::Found ? 'nullable' : 'required', 'string', 'max:100'],
             'description' => $isIdDocument ? ['prohibited'] : [$isMine ? 'nullable' : 'required', 'string', 'max:2000'],
             // Perte depuis une fiche : le numéro est repris de la fiche
             'identifier' => [($isMine || $isIdDocument) && ! $fromMine ? 'required' : 'nullable', 'string', 'max:64'],

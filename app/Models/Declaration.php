@@ -44,6 +44,8 @@ class Declaration extends Model
         'category',
         'id_document_type',
         'title',
+        'brand',
+        'model',
         'identifier',
         'description',
         'photo_path',
@@ -90,6 +92,12 @@ class Declaration extends Model
                 Storage::disk('public')->delete($declaration->photo_path);
             }
         });
+    }
+
+    /** Titre d'un téléphone / ordinateur : marque + modèle ("Apple iPhone 14 Pro") */
+    public static function composeTitle(?string $brand, ?string $model): string
+    {
+        return trim(preg_replace('/\s+/', ' ', trim((string) $brand).' '.trim((string) $model)));
     }
 
     /** Libellé du badge de statut (dépend du type) */

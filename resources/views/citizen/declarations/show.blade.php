@@ -28,6 +28,12 @@
     $needsIdentifier = $createsRecord && ! $d->identifier;
     $needsPhoto = $createsRecord && ! $d->photo_path;
 
+    // Un objet trouvé correspond : "Je l'ai retrouvé" demande d'abord si c'est la
+    // personne qui l'a trouvé qui l'a rendu. Même numéro = forcément le même objet :
+    // la restitution à double validation est alors imposée (section 5).
+    $recoverViaFinder = $canMarkFound && $matches->isNotEmpty();
+    $exactMatch = $recoverViaFinder && $d->identifier ? $matches->firstWhere('identifier', $d->identifier) : null;
+
     // Formulaire refusé : la fenêtre se rouvre avec les erreurs
     $foundErrors = $errors->getBag('markFound'.$d->id);
     $lostErrors = $errors->getBag('loseAgain'.$d->id);
@@ -38,7 +44,7 @@
 @endphp
 
 <x-space-layout :title="$d->title" :active="$list">
-    <div x-data="{ foundOpen: @js($reopenFound), lostOpen: @js($reopenLost) }" class="max-w-6xl" data-details="{{ $d->id }}">
+    <div x-data="{ recoverOpen: false, foundOpen: @js($reopenFound), lostOpen: @js($reopenLost) }" class="max-w-6xl" data-details="{{ $d->id }}">
         <a href="{{ route('citizen.'.$list) }}" class="inline-flex items-center gap-1 text-sm text-gray-500 hover:text-gray-700 mb-6">
             <x-lucide name="chevron-left" class="w-4 h-4" /> {{ $listTitle }}
         </a>
@@ -75,6 +81,18 @@
                         </div>
 
                         <dl class="divide-y divide-gray-100 text-sm">
+                            @if ($d->brand)
+                                <div class="flex justify-between gap-4 py-2.5">
+                                    <dt class="text-gray-500">Marque</dt>
+                                    <dd class="font-medium text-gray-800 text-right">{{ $d->brand }}</dd>
+                                </div>
+                            @endif
+                            @if ($d->model)
+                                <div class="flex justify-between gap-4 py-2.5">
+                                    <dt class="text-gray-500">Modèle</dt>
+                                    <dd class="font-medium text-gray-800 text-right">{{ $d->model }}</dd>
+                                </div>
+                            @endif
                             @if ($d->identifier)
                                 <div class="flex justify-between gap-4 py-2.5">
                                     <dt class="text-gray-500">{{ $d->identifierLabel() }}</dt>
@@ -124,8 +142,12 @@
                                     </form>
                                 @endif
 
-                                {{-- Perte recherchée : je l'ai retrouvée moi-même --}}
-                                @if ($canMarkFound)
+                                {{-- Perte recherchée : je l'ai retrouvée (moi-même, ou rendue par la personne qui l'a trouvée) --}}
+                                @if ($recoverViaFinder)
+                                    <button type="button" @click="recoverOpen = true" data-recover class="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-green-600 text-white text-sm font-semibold inline-flex items-center justify-center gap-1.5 hover:bg-green-700">
+                                        <x-lucide name="circle-check" class="w-4 h-4" /> Je l'ai retrouvé
+                                    </button>
+                                @elseif ($canMarkFound)
                                     @if ($needsIdentifier || $needsPhoto)
                                         <button type="button" @click="foundOpen = true" class="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-green-600 text-white text-sm font-semibold inline-flex items-center justify-center gap-1.5 hover:bg-green-700">
                                             <x-lucide name="circle-check" class="w-4 h-4" /> Je l'ai retrouvé
@@ -311,6 +333,79 @@
                     @endif
                 </section>
         </div>
+
+        {{-- Fenêtre "Je l'ai retrouvé" quand un objet trouvé correspond : est-ce la personne qui l'a trouvé qui l'a rendu ? --}}
+        @if ($recoverViaFinder)
+            <div x-show="recoverOpen" x-transition.opacity style="display: none" @keydown.escape.window="recoverOpen = false"
+                 class="fixed inset-0 z-[80] flex items-center justify-center p-4 bg-gray-900/60" @click.self="recoverOpen = false" role="dialog" aria-modal="true">
+                <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto" data-recover-window>
+                    <div class="p-6 border-b border-gray-100 flex items-center justify-between gap-4">
+                        <h3 class="text-lg font-bold text-gray-800">Je l'ai retrouvé</h3>
+                        <button type="button" @click="recoverOpen = false" class="p-2 rounded-lg text-gray-400 hover:bg-gray-100" aria-label="Fermer">
+                            <x-lucide name="x" class="w-5 h-5" />
+                        </button>
+                    </div>
+                    <div class="p-6 space-y-4">
+                        @if ($exactMatch)
+                            <p class="text-sm text-gray-600">
+                                Un objet trouvé porte <strong>le même numéro</strong> : c'est le vôtre. La personne qui l'a trouvé doit
+                                confirmer la remise avec vous avant qu'il revienne dans C'est à moi.
+                            </p>
+                        @else
+                            <p class="text-sm text-gray-600">
+                                Quelqu'un a déclaré avoir trouvé un objet qui pourrait être le vôtre.
+                                <strong>Est-ce cette personne qui vous l'a rendu ?</strong>
+                            </p>
+                        @endif
+
+                        @foreach ($exactMatch ? collect([$exactMatch]) : $matches as $found)
+                            <div class="rounded-xl border border-gray-100 p-4">
+                                <p class="font-semibold text-gray-800">{{ $found->title }}</p>
+                                <p class="text-xs text-gray-500 mt-1">
+                                    Trouvé {{ collect([$found->city, $found->location])->filter()->join(' — ') }}{{ $found->event_date ? ' • le '.$found->event_date->isoFormat('D MMMM YYYY') : '' }}
+                                </p>
+                                <form method="POST" action="{{ route('citizen.matches.claim', [$d, $found]) }}" class="mt-3"
+                                      @submit.prevent="$store.confirm.submit($el, {
+                                          title: 'Lancer la restitution de cet objet ?',
+                                          message: 'Vous confirmerez chacun la remise en main propre ; l\'objet reviendra ensuite dans C\'est à moi. Vos coordonnées seront communiquées à la personne qui l\'a trouvé.',
+                                          subject: @js($d->confirmSubject()),
+                                          confirmLabel: 'Lancer la restitution',
+                                      })">
+                                    @csrf
+                                    <button type="submit" class="w-full py-2.5 rounded-xl bg-gradient-to-br from-brand-500 to-brand-600 text-white text-sm font-semibold inline-flex items-center justify-center gap-2">
+                                        <x-lucide name="handshake" class="w-4 h-4" /> {{ $exactMatch ? 'Lancer la restitution' : "Oui, c'est cette personne" }}
+                                    </button>
+                                </form>
+                            </div>
+                        @endforeach
+
+                        @unless ($exactMatch)
+                            @if ($needsIdentifier || $needsPhoto)
+                                <button type="button" @click="recoverOpen = false; foundOpen = true" data-recover-self
+                                        class="w-full py-2.5 rounded-xl border border-gray-200 text-gray-600 text-sm font-medium hover:bg-gray-50">
+                                    Non, je l'ai retrouvé moi-même
+                                </button>
+                            @else
+                                <form method="POST" action="{{ route('citizen.declarations.mark-found', $d) }}"
+                                      @submit.prevent="$store.confirm.submit($el, {
+                                          title: 'Vous avez retrouvé cet objet ?',
+                                          message: @js($d->category === Category::IdDocument
+                                              ? "La pièce sera marquée retrouvée et la recherche s'arrêtera."
+                                              : "La recherche s'arrêtera et l'objet sera de nouveau dans C'est à moi."),
+                                          subject: @js($d->confirmSubject()),
+                                          confirmLabel: 'Oui, je l\'ai retrouvé',
+                                      })">
+                                    @csrf
+                                    <button type="submit" data-recover-self class="w-full py-2.5 rounded-xl border border-gray-200 text-gray-600 text-sm font-medium hover:bg-gray-50">
+                                        Non, je l'ai retrouvé moi-même
+                                    </button>
+                                </form>
+                            @endif
+                        @endunless
+                    </div>
+                </div>
+            </div>
+        @endif
 
         {{-- Fenêtre "Je l'ai retrouvé" : photo et numéro pour créer la fiche C'est à moi --}}
         @if ($needsIdentifier || $needsPhoto)

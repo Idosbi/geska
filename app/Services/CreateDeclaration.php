@@ -36,12 +36,19 @@ final class CreateDeclaration
             $category = $fromMine?->category ?? Category::from($data['category']);
             $documentType = isset($data['id_document_type']) ? IdDocumentType::from($data['id_document_type']) : null;
 
+            // Perte depuis une fiche : marque et modèle de la fiche font foi, comme le numéro
+            $brand = $documentType ? null : ($fromMine?->brand ?? $data['brand']);
+            $model = $documentType ? null : ($fromMine ? $fromMine->model : ($data['model'] ?? null));
+
             $declaration = new Declaration([
                 'type' => $type,
                 'category' => $category,
                 'id_document_type' => $documentType,
-                // Pièce d'identité : pas de nom d'objet, le titre est le type de pièce
-                'title' => $documentType?->label() ?? $data['title'],
+                // Pièce d'identité : pas de nom d'objet, le titre est le type de pièce ;
+                // sinon marque + modèle
+                'title' => $documentType?->label() ?? ($fromMine?->title ?? Declaration::composeTitle($brand, $model)),
+                'brand' => $brand,
+                'model' => $model,
                 'identifier' => $fromMine?->identifier ?? ($data['identifier'] ?? null),
                 'description' => $data['description'] ?? null,
                 'city' => $data['city'] ?? null,

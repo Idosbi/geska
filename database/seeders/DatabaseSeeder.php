@@ -56,11 +56,11 @@ class DatabaseSeeder extends Seeder
             'email' => 'citoyen@geska.test',
         ]);
 
-        Declaration::factory()->mine()->phone()->for($citizen)->create(['title' => 'Tecno Camon 40 Pro']);
-        Declaration::factory()->mine()->computer()->for($citizen)->create(['title' => 'HP ProBook 450']);
-        $lostPhone = Declaration::factory()->lost()->phone()->for($citizen)->create(['title' => 'iPhone 13 noir']);
+        Declaration::factory()->mine()->phone()->for($citizen)->create(['brand' => 'Tecno', 'model' => 'Camon 40 Pro', 'title' => 'Tecno Camon 40 Pro']);
+        Declaration::factory()->mine()->computer()->for($citizen)->create(['brand' => 'HP', 'model' => 'ProBook 450', 'title' => 'HP ProBook 450']);
+        $lostPhone = Declaration::factory()->lost()->phone()->for($citizen)->create(['brand' => 'Apple', 'model' => 'iPhone 13', 'title' => 'Apple iPhone 13']);
         Declaration::factory()->lost()->idDocument(IdDocumentType::Cnib)->for($citizen)->create();
-        $foundLaptop = Declaration::factory()->found()->computer()->for($citizen)->create(['title' => 'Dell Latitude']);
+        $foundLaptop = Declaration::factory()->found()->computer()->for($citizen)->create(['brand' => 'Dell', 'model' => 'Latitude E7470', 'title' => 'Dell Latitude E7470']);
 
         // Message reçu via "Contacter" au sujet de l'ordinateur trouvé (page Messages)
         ContactMessage::factory()->for($foundLaptop)->create([
@@ -77,7 +77,9 @@ class DatabaseSeeder extends Seeder
             'phone' => '+22670000002', 'email' => 'trouveur@geska.test',
         ]);
         Declaration::factory()->found()->phone()->for($finder)->create([
-            'title' => 'Téléphone noir trouvé au marché',
+            'brand' => 'Apple',
+            'model' => null,
+            'title' => 'Apple',
             'identifier' => $lostPhone->identifier,
             'city' => 'Ouagadougou',
             'location' => 'Marché de Rood Woko',

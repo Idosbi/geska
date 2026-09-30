@@ -28,7 +28,8 @@ function lostPhone(array $overrides = []): array
     return [
         'type' => 'lost',
         'category' => 'phone',
-        'title' => 'iPhone 13 noir',
+        'brand' => 'Apple',
+        'model' => 'iPhone 13',
         'identifier' => '356938035643809',
         'description' => 'Coque rouge',
         'event_date' => now()->subDay()->toDateString(),
@@ -121,7 +122,7 @@ describe('enregistrement', function () {
     test('une seule perte en cours par objet', function () {
         submitDeclaration(lostPhone())->assertSessionHasNoErrors();
 
-        submitDeclaration(lostPhone(['title' => 'Mon iPhone']))
+        submitDeclaration(lostPhone(['model' => 'iPhone 13 Pro']))
             ->assertSessionHasErrors(['identifier' => 'Vous avez déjà une déclaration de perte en cours pour cet objet.']);
     });
 });
@@ -151,11 +152,11 @@ describe("pièce d'identité", function () {
             'id_document_type' => 'passport',
             'identifier' => 'A1234567',
             'photo' => UploadedFile::fake()->image('piece.jpg'),
-        ]))->assertSessionHasErrors(['title', 'description', 'photo']);
+        ]))->assertSessionHasErrors(['brand', 'model', 'description', 'photo']);
     });
 
     test('CNIB : 9 à 15 caractères', function () {
-        submitDeclaration(lostPhone(['category' => 'id_document', 'id_document_type' => 'cnib', 'identifier' => 'B1234567', 'title' => null, 'description' => null]))
+        submitDeclaration(lostPhone(['category' => 'id_document', 'id_document_type' => 'cnib', 'identifier' => 'B1234567', 'brand' => null, 'model' => null, 'description' => null]))
             ->assertSessionHasErrors(['identifier' => 'Le numéro de CNIB doit contenir entre 9 et 15 caractères.']);
     });
 
@@ -168,20 +169,20 @@ describe("pièce d'identité", function () {
 
 describe("C'est à moi", function () {
     test('numéro et photo de preuve obligatoires', function () {
-        submitDeclaration(['type' => 'mine', 'category' => 'phone', 'title' => 'Tecno Spark'])
+        submitDeclaration(['type' => 'mine', 'category' => 'phone', 'brand' => 'Tecno', 'model' => 'Spark 10'])
             ->assertSessionHasErrors(['identifier', 'photo']);
     });
 
     test('ni date ni lieu', function () {
         submitDeclaration([
-            'type' => 'mine', 'category' => 'phone', 'title' => 'Tecno Spark', 'identifier' => '356938035643809',
+            'type' => 'mine', 'category' => 'phone', 'brand' => 'Tecno', 'model' => 'Spark 10', 'identifier' => '356938035643809',
             'photo' => UploadedFile::fake()->image('facture.jpg'), 'city' => 'Ouagadougou',
         ])->assertSessionHasErrors('city');
     });
 
     test('fiche enregistrée comme "à moi"', function () {
         submitDeclaration([
-            'type' => 'mine', 'category' => 'phone', 'title' => 'Tecno Spark', 'identifier' => '356938035643809',
+            'type' => 'mine', 'category' => 'phone', 'brand' => 'Tecno', 'model' => 'Spark 10', 'identifier' => '356938035643809',
             'photo' => UploadedFile::fake()->image('facture.jpg'),
         ])->assertSessionHasNoErrors()->assertRedirect(route('citizen.mine'));
 
@@ -205,7 +206,7 @@ describe("perte d'un objet enregistré dans C'est à moi", function () {
     });
 
     test('la perte reprend numéro et photo de la fiche, qui passe "Perdu"', function () {
-        submitDeclaration(lostPhone(['title' => 'Tecno Camon', 'identifier' => '000', 'from_mine_id' => $this->record->id]))
+        submitDeclaration(lostPhone(['identifier' => '000', 'from_mine_id' => $this->record->id]))
             ->assertSessionHasNoErrors();
 
         $loss = $this->citizen->declarations()->ofType(DeclarationType::Lost)->sole();
@@ -242,7 +243,7 @@ describe("perte d'un objet enregistré dans C'est à moi", function () {
         $show = route('citizen.declarations.show', $this->record);
         $this->actingAs($this->citizen)->get($show)->assertSee($loseAgain, false);
 
-        submitDeclaration(lostPhone(['title' => 'Tecno Camon', 'from_mine_id' => $this->record->id]));
+        submitDeclaration(lostPhone(['from_mine_id' => $this->record->id]));
         $loss = $this->record->lossDeclarations()->sole();
         $this->actingAs($this->citizen)->get('/citoyen/c-est-a-moi')
             ->assertSee('Tecno Camon')
@@ -259,7 +260,7 @@ describe('rapprochement dans les deux sens', function () {
         $owner = User::factory()->create();
         $lost = Declaration::factory()->lost()->phone()->for($owner)->create(['identifier' => '356938035643809']);
 
-        submitDeclaration(['type' => 'found', 'category' => 'phone', 'title' => 'Téléphone noir', 'identifier' => '356938035643809',
+        submitDeclaration(['type' => 'found', 'category' => 'phone', 'brand' => 'Samsung', 'identifier' => '356938035643809',
             'description' => 'Trouvé au marché', 'event_date' => now()->toDateString(), 'city' => 'Ouagadougou', 'location' => 'Marché']);
 
         Notification::assertSentTo($owner, MatchFound::class, fn (MatchFound $n) => $n->lost->is($lost));
@@ -289,7 +290,7 @@ describe('rapprochement dans les deux sens', function () {
         $owner = User::factory()->create();
         Declaration::factory()->lost()->phone()->for($owner)->create(['title' => 'Tecno Spark 10 bleu', 'identifier' => null]);
 
-        submitDeclaration(['type' => 'found', 'category' => 'phone', 'title' => 'tecno spark 10', 'description' => 'x',
+        submitDeclaration(['type' => 'found', 'category' => 'phone', 'brand' => 'tecno', 'model' => 'spark 10', 'description' => 'x',
             'event_date' => now()->toDateString(), 'city' => 'Ouagadougou', 'location' => 'Marché']);
 
         Notification::assertSentTo($owner, MatchFound::class);
@@ -299,7 +300,7 @@ describe('rapprochement dans les deux sens', function () {
         $owner = User::factory()->create();
         Declaration::factory()->lost()->phone()->for($owner)->create(['title' => 'iPhone 13', 'identifier' => '111111111111111']);
 
-        submitDeclaration(['type' => 'found', 'category' => 'phone', 'title' => 'iPhone 13', 'identifier' => '222222222222222', 'description' => 'x',
+        submitDeclaration(['type' => 'found', 'category' => 'phone', 'brand' => 'Apple', 'model' => 'iPhone 13', 'identifier' => '222222222222222', 'description' => 'x',
             'event_date' => now()->toDateString(), 'city' => 'Ouagadougou', 'location' => 'Marché']);
 
         Notification::assertNothingSentTo($owner);
@@ -323,5 +324,38 @@ describe('rapprochement dans les deux sens', function () {
 
         expect((new MatchFound($lost, $found))->via($byEmail))->toBe(['database', 'mail'])
             ->and((new MatchFound($lost, $found))->via($byWhatsapp))->toBe(['database']);
+    });
+});
+
+describe('marque et modèle', function () {
+    test('le numéro vient juste après la catégorie, puis marque et modèle', function () {
+        $html = $this->actingAs($this->citizen)->get('/citoyen/declarer?type=lost')->getContent();
+
+        $positions = array_map(fn ($name) => strpos($html, 'name="'.$name.'"'), ['category', 'identifier', 'brand', 'model']);
+        expect($positions)->toBe(collect($positions)->sort()->values()->all())
+            ->and($html)->toContain('<datalist id="brands-phone">')
+            ->and($html)->toContain('<option value="Tecno">');
+    });
+
+    test('le titre est composé de la marque et du modèle', function () {
+        submitDeclaration(lostPhone(['brand' => ' Apple ', 'model' => 'iPhone  14 Pro']))->assertSessionHasNoErrors();
+
+        $declaration = Declaration::sole();
+        expect($declaration->brand)->toBe('Apple')
+            ->and($declaration->model)->toBe('iPhone  14 Pro')
+            ->and($declaration->title)->toBe('Apple iPhone 14 Pro');
+    });
+
+    test('modèle obligatoire pour une perte et une fiche, facultatif pour un objet trouvé', function () {
+        submitDeclaration(lostPhone(['model' => null]))->assertSessionHasErrors('model');
+        submitDeclaration(['type' => 'mine', 'category' => 'phone', 'brand' => 'Tecno', 'identifier' => '356938035643809',
+            'photo' => UploadedFile::fake()->image('facture.jpg')])->assertSessionHasErrors('model');
+
+        submitDeclaration(lostPhone(['type' => 'found', 'model' => null, 'identifier' => null]))->assertSessionHasNoErrors();
+        expect(Declaration::sole()->title)->toBe('Apple');
+    });
+
+    test('la marque est toujours obligatoire', function () {
+        submitDeclaration(lostPhone(['type' => 'found', 'brand' => null]))->assertSessionHasErrors('brand');
     });
 });

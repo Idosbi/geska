@@ -27,13 +27,25 @@ class DeclarationFactory extends Factory
             'type' => DeclarationType::Lost,
             'category' => Category::Phone,
             'status' => DeclarationType::Lost->initialStatus(),
-            'title' => fake()->randomElement(['iPhone 13 noir', 'Tecno Spark 10', 'Samsung Galaxy A14', 'Infinix Hot 30']),
+            ...self::device(self::PHONES),
             'identifier' => fake()->numerify('35##############'),
             'description' => fake()->sentence(),
             'city' => fake()->randomElement(config('geska.cities')),
             'location' => fake()->randomElement(['Grand Marché', 'Gare routière', 'Université Joseph Ki-Zerbo', 'Marché de Sankaryaré']),
             'event_date' => fake()->dateTimeBetween('-2 months'),
         ];
+    }
+
+    private const PHONES = [['Apple', 'iPhone 13'], ['Tecno', 'Spark 10'], ['Samsung', 'Galaxy A14'], ['Infinix', 'Hot 30']];
+
+    private const COMPUTERS = [['Dell', 'Latitude E7470'], ['HP', 'ProBook 450'], ['Apple', 'MacBook Air'], ['Lenovo', 'ThinkPad T14']];
+
+    /** Marque, modèle et titre composé d'un appareil au hasard */
+    private static function device(array $choices): array
+    {
+        [$brand, $model] = fake()->randomElement($choices);
+
+        return ['brand' => $brand, 'model' => $model, 'title' => "{$brand} {$model}"];
     }
 
     public function lost(): static
@@ -71,7 +83,7 @@ class DeclarationFactory extends Factory
         return $this->state(fn () => [
             'category' => Category::Computer,
             'id_document_type' => null,
-            'title' => fake()->randomElement(['Dell Latitude', 'HP ProBook', 'MacBook Air', 'Lenovo ThinkPad']),
+            ...self::device(self::COMPUTERS),
             'identifier' => implode(':', array_map(fn () => strtoupper(fake()->regexify('[0-9A-F]{2}')), range(1, 6))),
         ]);
     }
@@ -83,6 +95,8 @@ class DeclarationFactory extends Factory
             'category' => Category::IdDocument,
             'id_document_type' => $documentType,
             'title' => $documentType->label(),
+            'brand' => null,
+            'model' => null,
             'identifier' => strtoupper(fake()->bothify('?#########')),
             'description' => null,
             'photo_path' => null,

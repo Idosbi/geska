@@ -209,7 +209,7 @@ describe("historique de l'objet", function () {
 
     test("une déclaration publiée depuis le formulaire commence son historique", function () {
         $this->actingAs($this->owner)->post(route('citizen.declare.store'), [
-            'type' => 'found', 'category' => 'phone', 'title' => 'Téléphone noir', 'identifier' => '356938035643809',
+            'type' => 'found', 'category' => 'phone', 'brand' => 'Samsung', 'identifier' => '356938035643809',
             'description' => 'Trouvé au marché', 'event_date' => now()->toDateString(), 'city' => 'Ouagadougou', 'location' => 'Marché',
         ])->assertSessionHasNoErrors();
 
@@ -225,7 +225,7 @@ test("après une restitution, le formulaire pré-rempli rattache la perte à la 
         ->assertSee('name="from_lost_id" value="'.$loss->id.'"', false);
 
     $this->actingAs($this->owner)->post(route('citizen.declare.store'), [
-        'type' => 'mine', 'category' => 'phone', 'title' => 'iPhone 13', 'identifier' => '356938035643809',
+        'type' => 'mine', 'category' => 'phone', 'brand' => 'Apple', 'model' => 'iPhone 13', 'identifier' => '356938035643809',
         'photo' => UploadedFile::fake()->image('facture.jpg'), 'from_lost_id' => $loss->id,
     ])->assertSessionHasNoErrors();
 
@@ -234,7 +234,62 @@ test("après une restitution, le formulaire pré-rempli rattache la perte à la 
 
     // Une seule fois
     $this->actingAs($this->owner)->post(route('citizen.declare.store'), [
-        'type' => 'mine', 'category' => 'phone', 'title' => 'iPhone 13', 'identifier' => '490154203237518',
+        'type' => 'mine', 'category' => 'phone', 'brand' => 'Apple', 'model' => 'iPhone 13', 'identifier' => '490154203237518',
         'photo' => UploadedFile::fake()->image('facture.jpg'), 'from_lost_id' => $loss->id,
     ])->assertSessionHasErrors('from_lost_id');
+});
+
+describe("Je l'ai retrouvé quand quelqu'un l'a déclaré trouvé", function () {
+    test('même numéro : restitution obligatoire, jamais « Je l\'ai retrouvé » seul', function () {
+        $loss = Declaration::factory()->lost()->phone()->for($this->owner)->create(['identifier' => '356938035643809', 'photo_path' => 'declarations/iphone.jpg']);
+        Declaration::factory()->found()->phone()->create(['identifier' => '356938035643809', 'title' => 'Téléphone noir']);
+
+        $this->actingAs($this->owner)->get(route('citizen.declarations.show', $loss))
+            ->assertSee('data-recover', false)
+            ->assertSee('le même numéro', false)
+            ->assertSee('Lancer la restitution')
+            ->assertDontSee('data-recover-self', false);
+
+        markFound($loss)->assertSessionHasErrors('status');
+        expect($loss->fresh()->status)->toBe(DeclarationStatus::Searching)
+            ->and($loss->fresh()->mine_declaration_id)->toBeNull();
+    });
+
+    test('correspondance par le nom : on demande si c\'est la personne qui l\'a rendu', function () {
+        $loss = Declaration::factory()->lost()->phone()->for($this->owner)->create(['title' => 'Tecno Spark', 'identifier' => null]);
+        $found = Declaration::factory()->found()->phone()->create(['title' => 'Tecno Spark 10', 'identifier' => null]);
+
+        $this->actingAs($this->owner)->get(route('citizen.declarations.show', $loss))
+            ->assertSee('Est-ce cette personne qui vous l', false)
+            ->assertSee(route('citizen.matches.claim', [$loss, $found]), false)
+            ->assertSee('data-recover-self', false);
+    });
+
+    test('« Oui » : la restitution est lancée, l\'objet attend les deux confirmations', function () {
+        $loss = Declaration::factory()->lost()->phone()->for($this->owner)->create(['title' => 'Tecno Spark', 'identifier' => null]);
+        $found = Declaration::factory()->found()->phone()->create(['title' => 'Tecno Spark 10', 'identifier' => null]);
+
+        $this->actingAs($this->owner)->post(route('citizen.matches.claim', [$loss, $found]))->assertSessionHasNoErrors();
+
+        expect($loss->fresh()->status)->toBe(DeclarationStatus::InProgress)
+            ->and($loss->fresh()->mine_declaration_id)->toBeNull();
+    });
+
+    test('« Non, je l\'ai retrouvé moi-même » : enregistrement direct, l\'objet trouvé reste disponible', function () {
+        $loss = Declaration::factory()->lost()->phone()->for($this->owner)->create(['title' => 'Tecno Spark', 'identifier' => null]);
+        $found = Declaration::factory()->found()->phone()->create(['title' => 'Tecno Spark 10', 'identifier' => null]);
+
+        markFound($loss, ['identifier' => '356938035643809', 'photo' => UploadedFile::fake()->image('facture.jpg')])->assertSessionHasNoErrors();
+
+        expect($loss->fresh()->mineDeclaration)->not->toBeNull()
+            ->and($found->fresh()->status)->toBe(DeclarationStatus::Found);
+    });
+
+    test('sans correspondance, pas de question', function () {
+        $loss = Declaration::factory()->lost()->phone()->for($this->owner)->create();
+
+        $this->actingAs($this->owner)->get(route('citizen.declarations.show', $loss))
+            ->assertSee(route('citizen.declarations.mark-found', $loss), false)
+            ->assertDontSee('data-recover', false);
+    });
 });

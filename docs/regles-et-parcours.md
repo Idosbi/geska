@@ -145,6 +145,12 @@ C'est à moi (owned) ──[« Je l'ai perdu »]──► Objets perdus (searchi
    automatiquement** à partir de la perte. S'il manque la photo ou le numéro, ils sont
    demandés dans la fenêtre de confirmation. Une pièce d'identité est seulement marquée
    retrouvée (jamais de fiche).
+   **Si quelqu'un a déclaré l'objet trouvé** (correspondance) : la fenêtre demande
+   « Est-ce cette personne qui vous l'a rendu ? » — **Oui** lance la restitution (les deux
+   parties confirment, puis l'objet revient dans C'est à moi) ; **Non, je l'ai retrouvé
+   moi-même** enregistre directement. Si l'objet trouvé porte **le même numéro**, c'est
+   forcément le même objet : seule la restitution est proposée, et le serveur refuse
+   « Je l'ai retrouvé » seul.
 5. **Restitution terminée** : la fiche est réactivée, ou créée automatiquement si la perte
    a une photo et un numéro (pas une pièce d'identité). Sinon la notification « Restitution
    terminée » propose « Enregistrer dans C'est à moi » (formulaire pré-rempli, à compléter),
@@ -294,7 +300,7 @@ profil, Modifier mon profil, Nouvelle déclaration, rubriques de Paramètres.
 | Objets perdus / C'est à moi / Objets trouvés / Objets restitués | **cartes, 3 par ligne** (2 tablette, 1 mobile) : photo ou icône de catégorie + badge de statut, titre, catégorie (« Pièce d'identité — CNIB »), lieu et date, numéro en gras, état de restitution. **Toute la carte ouvre la fenêtre de l'objet** : détails, actions permises (confirmer la remise, Je l'ai retrouvé, Je l'ai perdu, correspondances, coordonnées, supprimer), historique daté |
 | Objets restitués | les objets que j'ai trouvés **et** rendus (jamais mes propres pertes restituées) |
 | Messages | messages reçus via « Contacter », marquer lu, répondre par email |
-| Nouvelle déclaration | depuis une liste : type fixé ; depuis la Vue d'ensemble : choix J'ai perdu / J'ai trouvé / C'est à moi puis formulaire (le choix reste modifiable) ; formulaire adapté à la catégorie (pièce d'identité : type + numéro, pas de nom/description/photo ; libellé du lieu « où vous l'avez égarée » / « où le propriétaire peut la récupérer ») ; date du jour par défaut, jamais future ; Annuler ; retour à la liste avec « Déclaration enregistrée » |
+| Nouvelle déclaration | depuis une liste : type fixé ; depuis la Vue d'ensemble : choix J'ai perdu / J'ai trouvé / C'est à moi puis formulaire (le choix reste modifiable) ; formulaire adapté à la catégorie (téléphone / ordinateur : numéro juste après la catégorie, puis **marque** (liste de suggestions, saisie libre) et **modèle** — facultatif pour un objet trouvé ; le titre affiché est « marque modèle » ; pièce d'identité : type + numéro, pas de marque/description/photo ; libellé du lieu « où vous l'avez égarée » / « où le propriétaire peut la récupérer ») ; date du jour par défaut, jamais future ; Annuler ; retour à la liste avec « Déclaration enregistrée » |
 | Paramètres | carte Gérer mon compte ; « Supprimer mon compte » à part, en rouge |
 | Aide et support (entrée du menu) | questions fréquentes + formulaire de contact de l'équipe (nom et email pré-remplis) |
 

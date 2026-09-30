@@ -1,7 +1,8 @@
 {{--
     Nouvelle déclaration (docs/regles-et-parcours.md, sections 3, 4, 5 et 12).
     Le formulaire s'adapte à la catégorie (Alpine) : une pièce d'identité n'a
-    ni nom, ni description, ni photo, mais un type et un numéro. Les champs qui
+    ni marque, ni description, ni photo, mais un type et un numéro ; un téléphone
+    ou un ordinateur a son numéro juste après la catégorie, puis marque et modèle. Les champs qui
     ne s'appliquent pas sont désactivés : ni exigés, ni envoyés.
 --}}
 @use('App\Enums\Category')
@@ -174,14 +175,8 @@
                         </div>
                     </div>
 
-                    {{-- Téléphone / ordinateur : nom, numéro --}}
+                    {{-- Téléphone / ordinateur : numéro, puis marque et modèle --}}
                     <div x-show="! isIdDocument" class="space-y-6">
-                        <div>
-                            <x-input-label for="title" value="Nom de l'objet *" />
-                            <input id="title" type="text" name="title" value="{{ old('title', $source?->title) }}" required maxlength="190"
-                                   class="{{ $inputClass }}" placeholder="Ex : iPhone 13 noir" :disabled="isIdDocument">
-                            <x-input-error :messages="$errors->get('title')" class="mt-2" />
-                        </div>
                         <div>
                             <label for="identifier" class="block font-medium text-sm text-gray-700">
                                 <span x-text="category && fields[category] ? fields[category].label : 'IMEI / adresse MAC'"></span>{{ $isMine ? ' *' : '' }}
@@ -207,6 +202,35 @@
                                     </a>
                                 </div>
                             </template>
+                        </div>
+
+                        <div class="grid md:grid-cols-2 gap-6">
+                            <div>
+                                <x-input-label for="brand" value="Marque *" />
+                                <input id="brand" type="text" name="brand" value="{{ old('brand', $source?->brand) }}" required maxlength="60" autocomplete="off"
+                                       :list="'brands-' + category" @readonly($fromMine)
+                                       @class([$inputClass, 'bg-gray-50 text-gray-500' => $fromMine])
+                                       :placeholder="category === 'computer' ? 'Ex : Dell, HP, Lenovo' : 'Ex : Apple, Tecno, Samsung'" :disabled="isIdDocument">
+                                @foreach (config('geska.brands') as $brandCategory => $brands)
+                                    <datalist id="brands-{{ $brandCategory }}">
+                                        @foreach ($brands as $brand)
+                                            <option value="{{ $brand }}"></option>
+                                        @endforeach
+                                    </datalist>
+                                @endforeach
+                                <x-input-error :messages="$errors->get('brand')" class="mt-2" />
+                            </div>
+                            <div>
+                                <label for="model" class="block font-medium text-sm text-gray-700">
+                                    Modèle{{ $type === DeclarationType::Found ? '' : ' *' }}
+                                    @if ($type === DeclarationType::Found) <span class="text-gray-400 font-normal">(optionnel)</span> @endif
+                                </label>
+                                <input id="model" type="text" name="model" value="{{ old('model', $source?->model) }}" @required($type !== DeclarationType::Found) maxlength="100" autocomplete="off"
+                                       @readonly($fromMine)
+                                       @class([$inputClass, 'bg-gray-50 text-gray-500' => $fromMine])
+                                       :placeholder="category === 'computer' ? 'Ex : Latitude E7470' : 'Ex : iPhone 14 Pro, Spark 10'" :disabled="isIdDocument">
+                                <x-input-error :messages="$errors->get('model')" class="mt-2" />
+                            </div>
                         </div>
                     </div>
 
@@ -245,7 +269,7 @@
                             <x-input-label for="description" :value="$isMine ? 'Description / preuve de possession' : 'Description détaillée *'" />
                             <textarea id="description" name="description" rows="4" maxlength="2000" @required(! $isMine) :disabled="isIdDocument"
                                       class="{{ $inputClass }} resize-none"
-                                      placeholder="{{ $isMine ? "Décrivez l'objet, la date d'achat, tout élément qui prouve que vous en êtes le propriétaire..." : 'Couleur, marque, signes distinctifs...' }}">{{ old('description', $source?->description) }}</textarea>
+                                      placeholder="{{ $isMine ? "Décrivez l'objet, la date d'achat, tout élément qui prouve que vous en êtes le propriétaire..." : 'Couleur, signes distinctifs, état...' }}">{{ old('description', $source?->description) }}</textarea>
                             <x-input-error :messages="$errors->get('description')" class="mt-2" />
                         </div>
                         <div>

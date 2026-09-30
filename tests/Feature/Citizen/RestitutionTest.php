@@ -19,7 +19,7 @@ beforeEach(function () {
     Notification::fake();
     $this->owner = User::factory()->create(['first_name' => 'Awa', 'last_name' => 'Ouédraogo']);
     $this->finder = User::factory()->create(['first_name' => 'Issa', 'last_name' => 'Sawadogo', 'phone' => '+22670112233', 'email' => 'issa@example.com']);
-    $this->lost = Declaration::factory()->lost()->phone()->for($this->owner)->create(['title' => 'iPhone 13', 'identifier' => '356938035643809']);
+    $this->lost = Declaration::factory()->lost()->phone()->for($this->owner)->create(['title' => 'iPhone 13', 'brand' => 'Apple', 'model' => 'iPhone 13', 'identifier' => '356938035643809']);
     $this->found = Declaration::factory()->found()->phone()->for($this->finder)->create(['title' => 'Téléphone noir', 'identifier' => '356938035643809']);
 });
 
