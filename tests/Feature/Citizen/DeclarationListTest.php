@@ -89,9 +89,13 @@ test('liste vide : message et lien pour déclarer', function () {
 });
 
 test('le détail de l\'objet montre la description (preuve de possession pour une fiche)', function () {
-    Declaration::factory()->mine()->for($this->citizen)->create(['description' => 'Facture Orange du 12 mai']);
+    $mine = Declaration::factory()->mine()->for($this->citizen)->create(['description' => 'Facture Orange du 12 mai']);
 
     $this->actingAs($this->citizen)->get('/citoyen/c-est-a-moi')
+        ->assertSee(route('citizen.declarations.show', $mine), false)
+        ->assertDontSee('Facture Orange du 12 mai');
+
+    $this->actingAs($this->citizen)->get(route('citizen.declarations.show', $mine))->assertOk()
         ->assertSee('Preuve de possession')
         ->assertSee('Facture Orange du 12 mai')
         ->assertSee('Agrandir');
@@ -130,13 +134,22 @@ describe('suppression', function () {
     });
 
     test('le bouton supprimer n\'apparaît que si la suppression est permise', function () {
-        Declaration::factory()->lost()->for($this->citizen)->create();
-        setStatus(Declaration::factory()->lost()->for($this->citizen)->create(), DeclarationStatus::InProgress);
+        $deletable = Declaration::factory()->lost()->for($this->citizen)->create();
+        $locked = setStatus(Declaration::factory()->lost()->for($this->citizen)->create(), DeclarationStatus::InProgress);
 
-        $html = $this->actingAs($this->citizen)->get('/citoyen/objets-perdus')->getContent();
+        $this->actingAs($this->citizen)->get(route('citizen.declarations.show', $deletable))
+            ->assertSee('name="_method" value="DELETE"', false)
+            ->assertSee('Supprimer cette déclaration ?');
+        $this->actingAs($this->citizen)->get(route('citizen.declarations.show', $locked))
+            ->assertDontSee('name="_method" value="DELETE"', false);
+    });
 
-        expect(substr_count($html, 'name="_method" value="DELETE"'))->toBe(1)
-            ->and($html)->toContain('Supprimer cette déclaration ?');
+    test('depuis la page détails, la suppression ramène à la liste', function () {
+        $declaration = Declaration::factory()->found()->for($this->citizen)->create();
+
+        $this->actingAs($this->citizen)->from(route('citizen.declarations.show', $declaration))
+            ->delete(route('citizen.declarations.destroy', $declaration))
+            ->assertRedirect(route('citizen.found'));
     });
 
     test("la photo n'est effacée du disque que si plus aucune déclaration ne l'utilise", function () {

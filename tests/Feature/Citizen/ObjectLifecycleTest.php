@@ -74,7 +74,7 @@ describe("Je l'ai retrouvé", function () {
 
         // La fenêtre se rouvre avec les champs manquants
         $this->actingAs($this->owner)->withViewErrors(['photo' => 'Ajoutez une photo'], 'markFound'.$loss->id)
-            ->get('/citoyen/objets-perdus')
+            ->get(route('citizen.declarations.show', $loss))
             ->assertSee('name="identifier"', false)
             ->assertSee('name="photo"', false)
             ->assertSee('Ajoutez une photo');
@@ -159,7 +159,7 @@ describe("Je l'ai perdu", function () {
         loseAgain($this->record, ['location' => 'Gare routière', 'city' => 'Kaya', 'event_date' => '2026-09-01']);
         markFound($this->record->lossDeclarations()->sole());
 
-        $this->actingAs($this->owner)->get('/citoyen/c-est-a-moi')
+        $this->actingAs($this->owner)->get(route('citizen.declarations.show', $this->record))
             ->assertSee('value="Gare routière"', false)
             ->assertSee('value="2026-09-01"', false)
             ->assertSee('<option value="Kaya" selected>', false);
@@ -192,7 +192,8 @@ describe("historique de l'objet", function () {
         expect(DeclarationEvent::pluck('type')->all())->toBe([DeclarationEventType::Declared, DeclarationEventType::MarkedFound]);
 
         $expected = ['Historique', 'Déclaré perdu — Gare routière, Kaya', 'Déclaré retrouvé'];
-        $this->actingAs($this->owner)->get('/citoyen/c-est-a-moi')->assertSeeInOrder($expected);
+        $this->actingAs($this->owner)->get(route('citizen.declarations.show', $record))->assertSeeInOrder($expected);
+        $this->actingAs($this->owner)->get(route('citizen.declarations.show', $record->lossDeclarations()->sole()))->assertSeeInOrder($expected);
     });
 
     test("un objet enregistré après avoir été retrouvé garde l'historique de sa perte", function () {
@@ -201,7 +202,7 @@ describe("historique de l'objet", function () {
 
         markFound($loss);
 
-        $this->actingAs($this->owner)->get('/citoyen/c-est-a-moi')->assertSeeInOrder([
+        $this->actingAs($this->owner)->get(route('citizen.declarations.show', $loss->fresh()->mineDeclaration))->assertSeeInOrder([
             'Déclaré perdu', 'Déclaré retrouvé', "Enregistré dans C'est à moi après avoir été retrouvé",
         ]);
     });
@@ -212,7 +213,8 @@ describe("historique de l'objet", function () {
             'description' => 'Trouvé au marché', 'event_date' => now()->toDateString(), 'city' => 'Ouagadougou', 'location' => 'Marché',
         ])->assertSessionHasNoErrors();
 
-        $this->actingAs($this->owner)->get('/citoyen/objets-trouves')->assertSee('Déclaré trouvé — Marché, Ouagadougou');
+        $found = $this->owner->declarations()->sole();
+        $this->actingAs($this->owner)->get(route('citizen.declarations.show', $found))->assertSee('Déclaré trouvé — Marché, Ouagadougou');
     });
 });
 

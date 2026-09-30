@@ -85,12 +85,53 @@ class DeclarationController extends Controller
         ]);
     }
 
+    /**
+     * Page détails d'un objet : informations, correspondances, restitution,
+     * actions et historique. Seul son auteur y accède (DeclarationPolicy).
+     */
+    public function show(Declaration $declaration, MatchFinder $matchFinder): View
+    {
+        Gate::authorize('view', $declaration);
+
+        $declaration->load(['restitutionAsLost.foundDeclaration.user', 'restitutionAsFound.lostDeclaration.user', 'mineDeclaration']);
+        $list = self::listOf($declaration);
+        $isRecord = $declaration->type === DeclarationType::Mine;
+
+        return view('citizen.declarations.show', [
+            'declaration' => $declaration,
+            'list' => $list,
+            'listTitle' => self::LISTS[$list]['title'],
+            'history' => $declaration->objectHistory(),
+            // Correspondances possibles d'une perte encore recherchée (section 6)
+            'matches' => $declaration->status === DeclarationStatus::Searching ? $matchFinder->find($declaration) : collect(),
+            // Fiche perdue : sa perte en cours ; fiche active : sa dernière perte (pré-remplit "Je l'ai perdu")
+            'activeLoss' => $isRecord && $declaration->status === DeclarationStatus::Lost
+                ? $declaration->lossDeclarations()->activeLoss()->latest('id')->first()
+                : null,
+            'lastLoss' => $isRecord && $declaration->status === DeclarationStatus::Owned
+                ? $declaration->lossDeclarations()->latest('id')->first()
+                : null,
+        ]);
+    }
+
     public function destroy(Request $request, Declaration $declaration): RedirectResponse
     {
         Gate::authorize('delete', $declaration);
 
+        $list = self::listOf($declaration);
         $declaration->delete();
 
-        return back()->with('status', 'Déclaration supprimée.');
+        // Jamais "back()" : la page détails de l'objet n'existe plus
+        return redirect()->route('citizen.'.$list)->with('status', 'Déclaration supprimée.');
+    }
+
+    /** Liste où apparaît la déclaration (menu actif, lien de retour) */
+    private static function listOf(Declaration $declaration): string
+    {
+        return match ($declaration->type) {
+            DeclarationType::Lost => 'lost',
+            DeclarationType::Mine => 'mine',
+            DeclarationType::Found => $declaration->status === DeclarationStatus::Returned ? 'returned' : 'found',
+        };
     }
 }

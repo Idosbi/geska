@@ -239,14 +239,18 @@ describe("perte d'un objet enregistré dans C'est à moi", function () {
 
     test('la fiche propose "Je l\'ai perdu", puis reste visible avec le message "Objet perdu"', function () {
         $loseAgain = route('citizen.declarations.lose-again', $this->record);
-        $this->actingAs($this->citizen)->get('/citoyen/c-est-a-moi')->assertSee($loseAgain, false);
+        $show = route('citizen.declarations.show', $this->record);
+        $this->actingAs($this->citizen)->get($show)->assertSee($loseAgain, false);
 
-        $this->record->forceFill(['status' => DeclarationStatus::Lost])->save();
+        submitDeclaration(lostPhone(['title' => 'Tecno Camon', 'from_mine_id' => $this->record->id]));
+        $loss = $this->record->lossDeclarations()->sole();
         $this->actingAs($this->citizen)->get('/citoyen/c-est-a-moi')
             ->assertSee('Tecno Camon')
+            ->assertSee('data-lost-record', false);
+        $this->actingAs($this->citizen)->get($show)
             ->assertDontSee($loseAgain, false)
-            ->assertSee('data-lost-record', false)
-            ->assertSee('voir la déclaration de perte');
+            ->assertSee('voir la déclaration de perte')
+            ->assertSee(route('citizen.declarations.show', $loss), false);
     });
 });
 

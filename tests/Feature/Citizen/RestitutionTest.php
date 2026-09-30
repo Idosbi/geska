@@ -36,11 +36,15 @@ function claim()
     return test()->actingAs(test()->owner)->post(route('citizen.matches.claim', [test()->lost, test()->found]));
 }
 
-describe('correspondances sur les cartes', function () {
-    test('une perte recherchée affiche ses correspondances possibles, sans coordonnées', function () {
+describe('correspondances', function () {
+    test('la carte signale les correspondances ; la page détails les montre, sans coordonnées', function () {
         $this->actingAs($this->owner)->get('/citoyen/objets-perdus')
             ->assertSee('data-matches="1"', false)
             ->assertSee('1 correspondance possible')
+            ->assertDontSee('Téléphone noir');
+
+        $this->actingAs($this->owner)->get(route('citizen.declarations.show', $this->lost))
+            ->assertSee('data-matches="1"', false)
             ->assertSee('Téléphone noir')
             ->assertSee("C'est mon objet", false)
             ->assertDontSee('issa@example.com')
@@ -90,12 +94,14 @@ describe('restitution à double validation', function () {
     test('pendant la restitution, chaque partie voit les coordonnées de l\'autre', function () {
         claim();
 
-        $this->actingAs($this->owner)->get('/citoyen/objets-perdus')
-            ->assertSee('Voir qui a retrouvé cet objet')
+        $this->actingAs($this->owner)->get(route('citizen.declarations.show', $this->lost))
+            ->assertSee('A retrouvé cet objet')
             ->assertSee('Issa Sawadogo')->assertSee('+22670112233')->assertSee('issa@example.com');
-        $this->actingAs($this->finder)->get('/citoyen/objets-trouves')
-            ->assertSee('Voir les coordonnées du propriétaire')
+        $this->actingAs($this->finder)->get(route('citizen.declarations.show', $this->found))
+            ->assertSee("Propriétaire de l'objet")
             ->assertSee('Awa Ouédraogo');
+        // Jamais sur les listes
+        $this->actingAs($this->owner)->get('/citoyen/objets-perdus')->assertDontSee('issa@example.com');
     });
 
     test('une seule confirmation ne suffit pas', function () {
@@ -179,7 +185,7 @@ describe('restitution à double validation', function () {
     test("l'historique de l'objet retrace la restitution", function () {
         completeRestitution();
 
-        $this->actingAs($this->owner)->get('/citoyen/objets-perdus')->assertSeeInOrder([
+        $this->actingAs($this->owner)->get(route('citizen.declarations.show', $this->lost))->assertSeeInOrder([
             'Restitution lancée', 'Vous avez confirmé la remise', 'Restitution terminée',
         ]);
     });

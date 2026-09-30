@@ -39,6 +39,7 @@ Route::middleware(['auth', 'role:citizen'])->prefix('citoyen')->name('citizen.')
     Route::get('c-est-a-moi', [DeclarationController::class, 'index'])->defaults('list', 'mine')->name('mine');
     Route::get('objets-trouves', [DeclarationController::class, 'index'])->defaults('list', 'found')->name('found');
     Route::get('objets-restitues', [DeclarationController::class, 'index'])->defaults('list', 'returned')->name('returned');
+    Route::get('objets/{declaration}', [DeclarationController::class, 'show'])->name('declarations.show');
     Route::delete('declarations/{declaration}', [DeclarationController::class, 'destroy'])->name('declarations.destroy');
 
     // Cycle de vie : correspondances, restitution, "Je l'ai retrouvé" / "Je l'ai perdu"
