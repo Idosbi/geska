@@ -34,7 +34,8 @@
         $c->value => ['label' => $c->identifierLabel(), 'placeholder' => $c->identifierPlaceholder(), 'hint' => $hints[$c->value]],
     ]);
 
-    $selectedCategory = old('category', $fromMine?->category->value);
+    $source = $fromMine ?? $fromLost;
+    $selectedCategory = old('category', $source?->category->value);
     $inputClass = 'block mt-1 w-full border-gray-300 rounded-xl shadow-sm focus:border-brand-500 focus:ring-brand-500';
 @endphp
 
@@ -109,6 +110,16 @@
                     </div>
                 @endif
 
+                @if ($fromLost)
+                    <div class="flex items-start gap-3 p-4 mb-8 rounded-xl bg-green-50 border border-green-100 text-sm text-green-800">
+                        <x-lucide name="party-popper" class="w-5 h-5 flex-shrink-0 text-green-600" />
+                        <div>
+                            <p class="font-semibold">Informations reprises de « {{ $fromLost->title }} », que vous avez retrouvé</p>
+                            <p class="text-green-700 mt-0.5">Ajoutez une photo de preuve de possession (facture, photo de l'objet...) pour l'enregistrer comme vôtre.</p>
+                        </div>
+                    </div>
+                @endif
+
                 <form method="POST" action="{{ route('citizen.declare.store') }}" enctype="multipart/form-data" class="space-y-6"
                       @submit.prevent="$store.confirm.submit($el, {
                           title: @js($isMine ? 'Enregistrer cet objet comme le vôtre ?' : 'Publier cette déclaration ?'),
@@ -164,7 +175,7 @@
                     <div x-show="! isIdDocument" class="space-y-6">
                         <div>
                             <x-input-label for="title" value="Nom de l'objet *" />
-                            <input id="title" type="text" name="title" value="{{ old('title', $fromMine?->title) }}" required maxlength="190"
+                            <input id="title" type="text" name="title" value="{{ old('title', $source?->title) }}" required maxlength="190"
                                    class="{{ $inputClass }}" placeholder="Ex : iPhone 13 noir" :disabled="isIdDocument">
                             <x-input-error :messages="$errors->get('title')" class="mt-2" />
                         </div>
@@ -173,7 +184,7 @@
                                 <span x-text="category && fields[category] ? fields[category].label : 'IMEI / adresse MAC'"></span>{{ $isMine ? ' *' : '' }}
                                 @unless ($isMine) <span class="text-gray-400 font-normal">(optionnel)</span> @endunless
                             </label>
-                            <input id="identifier" type="text" name="identifier" value="{{ old('identifier', $fromMine?->identifier) }}" @required($isMine)
+                            <input id="identifier" type="text" name="identifier" value="{{ old('identifier', $source?->identifier) }}" @required($isMine)
                                    @readonly($fromMine) maxlength="64" autocomplete="off"
                                    @class([$inputClass, 'bg-gray-50 text-gray-500' => $fromMine])
                                    :placeholder="category && fields[category] ? fields[category].placeholder : 'Choisissez d\'abord une catégorie'"
@@ -231,7 +242,7 @@
                             <x-input-label for="description" :value="$isMine ? 'Description / preuve de possession' : 'Description détaillée *'" />
                             <textarea id="description" name="description" rows="4" maxlength="2000" @required(! $isMine) :disabled="isIdDocument"
                                       class="{{ $inputClass }} resize-none"
-                                      placeholder="{{ $isMine ? "Décrivez l'objet, la date d'achat, tout élément qui prouve que vous en êtes le propriétaire..." : 'Couleur, marque, signes distinctifs...' }}">{{ old('description', $fromMine?->description) }}</textarea>
+                                      placeholder="{{ $isMine ? "Décrivez l'objet, la date d'achat, tout élément qui prouve que vous en êtes le propriétaire..." : 'Couleur, marque, signes distinctifs...' }}">{{ old('description', $source?->description) }}</textarea>
                             <x-input-error :messages="$errors->get('description')" class="mt-2" />
                         </div>
                         <div>

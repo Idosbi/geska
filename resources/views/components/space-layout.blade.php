@@ -140,6 +140,14 @@
                         </div>
                     @endif
 
+                    {{-- Action refusée par une règle métier (restitution, statut...) --}}
+                    @if ($errors->hasAny(['restitution', 'status']))
+                        <div class="mb-6 flex items-center gap-3 px-4 py-3 rounded-xl bg-red-50 border border-red-200 text-red-800 text-sm" role="alert">
+                            <x-lucide name="circle-alert" class="w-5 h-5 flex-shrink-0" />
+                            <span>{{ $errors->first('restitution') ?: $errors->first('status') }}</span>
+                        </div>
+                    @endif
+
                     {{ $slot }}
                 </main>
             </div>

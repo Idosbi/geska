@@ -34,6 +34,36 @@ class Restitution extends Model
         return $this->status === RestitutionStatus::Completed;
     }
 
+    /** L'autre déclaration de la restitution, vue depuis l'une des deux */
+    public function otherSide(Declaration $declaration): Declaration
+    {
+        return $declaration->id === $this->lost_declaration_id ? $this->foundDeclaration : $this->lostDeclaration;
+    }
+
+    /** Ce côté a-t-il déjà confirmé la remise en main propre ? */
+    public function confirmedBy(Declaration $declaration): bool
+    {
+        return (bool) ($declaration->id === $this->lost_declaration_id ? $this->lost_confirmed_at : $this->found_confirmed_at);
+    }
+
+    /**
+     * Coordonnées de l'autre partie, montrées aux deux parties pendant la
+     * restitution uniquement (docs/regles-et-parcours.md, section 9).
+     *
+     * @return array{name: string, phone: ?string, email: string, official: bool}
+     */
+    public function contactFor(Declaration $declaration): array
+    {
+        $other = $this->otherSide($declaration)->user;
+
+        return [
+            'name' => $other->name,
+            'phone' => $other->phone,
+            'email' => $other->email,
+            'official' => $other->isAuthority(),
+        ];
+    }
+
     /** @return BelongsTo<Declaration, $this> */
     public function lostDeclaration(): BelongsTo
     {

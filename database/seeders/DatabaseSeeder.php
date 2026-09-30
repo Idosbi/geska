@@ -56,9 +56,23 @@ class DatabaseSeeder extends Seeder
 
         Declaration::factory()->mine()->phone()->for($citizen)->create(['title' => 'Tecno Camon 40 Pro']);
         Declaration::factory()->mine()->computer()->for($citizen)->create(['title' => 'HP ProBook 450']);
-        Declaration::factory()->lost()->phone()->for($citizen)->create(['title' => 'iPhone 13 noir']);
+        $lostPhone = Declaration::factory()->lost()->phone()->for($citizen)->create(['title' => 'iPhone 13 noir']);
         Declaration::factory()->lost()->idDocument(IdDocumentType::Cnib)->for($citizen)->create();
         Declaration::factory()->found()->computer()->for($citizen)->create(['title' => 'Dell Latitude']);
+
+        // Un autre citoyen a trouvé l'iPhone d'Awa (même IMEI) : correspondance
+        // visible sur sa carte, pour essayer la restitution à double validation
+        // (le trouveur se connecte avec trouveur@geska.test / password)
+        $finder = User::factory()->create([
+            'first_name' => 'Issa', 'last_name' => 'Sawadogo', 'city' => 'Ouagadougou',
+            'phone' => '+22670000002', 'email' => 'trouveur@geska.test',
+        ]);
+        Declaration::factory()->found()->phone()->for($finder)->create([
+            'title' => 'Téléphone noir trouvé au marché',
+            'identifier' => $lostPhone->identifier,
+            'city' => 'Ouagadougou',
+            'location' => 'Marché de Rood Woko',
+        ]);
 
         // Signalements officiels et autres citoyens, pour "Parcourir"
         Declaration::factory()->found()->idDocument(IdDocumentType::Passport)->for($police)->create(['is_official' => true]);

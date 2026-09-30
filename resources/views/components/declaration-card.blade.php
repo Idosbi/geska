@@ -11,9 +11,12 @@
     $place = collect([$d->city, $d->location])->filter()->join(' — ');
     $date = $d->event_date?->isoFormat('D MMMM YYYY');
     $photo = $d->photoUrl();
+    $restitution = $d->restitution();
+    $matches = $d->relationLoaded('matches') ? $d->matches : collect();
+    $inRestitution = $restitution && ! $restitution->isCompleted();
 @endphp
 
-<article x-data="{ details: false }" class="bg-white rounded-2xl shadow-lg overflow-hidden flex flex-col" data-declaration="{{ $d->id }}">
+<article x-data="{ details: false, matchesOpen: false, contactOpen: false }" class="bg-white rounded-2xl shadow-lg overflow-hidden flex flex-col" data-declaration="{{ $d->id }}">
     <div class="relative h-40 bg-gray-100 flex items-center justify-center">
         @if ($photo)
             <img src="{{ $photo }}" alt="{{ $d->title }}" class="w-full h-full object-cover">
@@ -48,6 +51,30 @@
                 {{ $d->identifierLabel() }} : <span class="font-mono font-semibold text-gray-700">{{ $d->identifier }}</span>
             </p>
         @endif
+        {{-- Correspondances possibles d'une perte encore recherchée (section 6) --}}
+        @if ($matches->isNotEmpty())
+            <button type="button" @click="matchesOpen = true" data-matches="{{ $matches->count() }}"
+                    class="mt-3 w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-green-50 border border-green-200 text-green-700 text-xs font-semibold hover:bg-green-100 transition-colors">
+                <x-lucide name="sparkles" class="w-4 h-4" />
+                {{ $matches->count() }} {{ $matches->count() > 1 ? 'correspondances possibles' : 'correspondance possible' }}
+            </button>
+        @endif
+
+        {{-- Restitution en cours : chaque partie confirme la remise (section 7) --}}
+        @if ($inRestitution)
+            @php $iConfirmed = $restitution->confirmedBy($d); $otherConfirmed = $restitution->confirmedBy($restitution->otherSide($d)); @endphp
+            <p @class(['text-xs mt-3 flex items-start gap-1', 'text-green-600' => $iConfirmed, 'text-amber-600' => ! $iConfirmed])>
+                <x-lucide :name="$iConfirmed ? 'circle-check' : 'clock'" class="w-3.5 h-3.5 mt-px flex-shrink-0" />
+                {{ $iConfirmed
+                    ? ($otherConfirmed ? 'Confirmé des deux côtés' : "Vous avez confirmé — en attente de l'autre partie")
+                    : "Confirmez la remise une fois l'objet rendu en main propre" }}
+            </p>
+            <button type="button" @click="contactOpen = true" class="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-brand-600 hover:underline">
+                <x-lucide name="user" class="w-3.5 h-3.5" />
+                {{ $d->type === \App\Enums\DeclarationType::Lost ? 'Voir qui a retrouvé cet objet' : 'Voir les coordonnées du propriétaire' }}
+            </button>
+        @endif
+
         @if ($d->type === \App\Enums\DeclarationType::Mine && $d->status === \App\Enums\DeclarationStatus::Lost)
             <a href="{{ route('citizen.lost') }}" class="mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-red-600 hover:underline">
                 <x-lucide name="search" class="w-3.5 h-3.5" /> Voir la déclaration de perte
@@ -61,6 +88,37 @@
         </button>
 
         <div class="ml-auto flex items-center gap-1">
+            @if ($inRestitution && ! $restitution->confirmedBy($d))
+                <form method="POST" action="{{ route('citizen.restitutions.confirm', $restitution) }}"
+                      @submit.prevent="$store.confirm.submit($el, {
+                          title: 'Confirmer la remise de cet objet ?',
+                          message: 'Confirmez uniquement si l\'objet a bien été remis en main propre. Dès que les deux parties ont confirmé, la restitution est close définitivement.',
+                          subject: @js($d->confirmSubject()),
+                          confirmLabel: 'Oui, remis en main propre',
+                      })">
+                    @csrf
+                    <button type="submit" class="px-3 py-2 rounded-lg bg-gradient-to-br from-brand-500 to-brand-600 text-white text-xs font-semibold inline-flex items-center gap-1.5">
+                        <x-lucide name="check-check" class="w-4 h-4" /> Confirmer la remise
+                    </button>
+                </form>
+            @endif
+
+            {{-- Perte recherchée : je l'ai retrouvée moi-même --}}
+            @if ($d->type === \App\Enums\DeclarationType::Lost && $d->status === \App\Enums\DeclarationStatus::Searching)
+                <form method="POST" action="{{ route('citizen.declarations.mark-found', $d) }}"
+                      @submit.prevent="$store.confirm.submit($el, {
+                          title: 'Marquer cet objet comme retrouvé ?',
+                          message: 'Il quittera la liste des objets perdus (vous le retrouverez dans l\'Historique). S\'il est enregistré dans C\'est à moi, sa fiche redeviendra active.',
+                          subject: @js($d->confirmSubject()),
+                          confirmLabel: 'Oui, je l\'ai retrouvé',
+                      })">
+                    @csrf
+                    <button type="submit" class="p-2 rounded-lg text-gray-400 hover:bg-green-100 hover:text-green-600 transition-colors" title="Marquer comme retrouvé">
+                        <x-lucide name="circle-check" class="w-5 h-5" />
+                    </button>
+                </form>
+            @endif
+
             {{-- Fiche C'est à moi active : déclarer l'objet perdu, formulaire pré-rempli --}}
             @if ($d->type === \App\Enums\DeclarationType::Mine && $d->status === \App\Enums\DeclarationStatus::Owned)
                 <a href="{{ route('citizen.declare', ['type' => 'lost', 'from_mine' => $d->id, 'from' => 'mine']) }}"
@@ -86,6 +144,108 @@
             @endcan
         </div>
     </div>
+
+    {{-- Fenêtre "Correspondances possibles" : aucune coordonnée avant "C'est mon objet" --}}
+    @if ($matches->isNotEmpty())
+        <template x-teleport="body">
+            <div x-show="matchesOpen" x-transition.opacity style="display: none" @keydown.escape.window="matchesOpen = false"
+                 class="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-gray-900/60" @click.self="matchesOpen = false" role="dialog" aria-modal="true">
+                <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto">
+                    <div class="p-6 border-b border-gray-100 flex items-start justify-between gap-4">
+                        <div>
+                            <span class="inline-flex items-center gap-1.5 text-xs font-semibold text-green-700 bg-green-50 px-2.5 py-1 rounded-full mb-2">
+                                <x-lucide name="sparkles" class="w-3.5 h-3.5" /> Correspondance possible
+                            </span>
+                            <h3 class="text-xl font-bold text-gray-800">Cet objet pourrait être le vôtre</h3>
+                            <p class="text-sm text-gray-500 mt-1">Concernant « {{ $d->title }} »</p>
+                        </div>
+                        <button type="button" @click="matchesOpen = false" class="p-2 rounded-lg text-gray-400 hover:bg-gray-100" aria-label="Fermer">
+                            <x-lucide name="x" class="w-5 h-5" />
+                        </button>
+                    </div>
+                    <div class="p-6 space-y-6">
+                        @foreach ($matches as $found)
+                            <div class="rounded-xl border border-gray-100 p-4">
+                                @if ($found->photoUrl())
+                                    <img src="{{ $found->photoUrl() }}" alt="" class="w-full h-40 object-contain bg-gray-50 rounded-lg mb-3 cursor-zoom-in" @click="$store.viewer.show(@js($found->photoUrl()))">
+                                @endif
+                                <p class="font-semibold text-gray-800">{{ $found->title }}</p>
+                                <p class="text-xs text-gray-400 mt-0.5">{{ $found->categoryLabel() }}</p>
+                                @if ($found->description)
+                                    <p class="text-sm text-gray-600 mt-2">{{ $found->description }}</p>
+                                @endif
+                                <p class="text-xs text-gray-500 mt-2">
+                                    Trouvé {{ collect([$found->city, $found->location])->filter()->join(' — ') }}{{ $found->event_date ? ' • le '.$found->event_date->isoFormat('D MMMM YYYY') : '' }}
+                                </p>
+                                @if ($found->is_official)
+                                    <span class="inline-flex items-center gap-1 text-xs font-medium text-indigo-700 mt-2">
+                                        <x-lucide name="shield-check" class="w-3.5 h-3.5" /> Signalement officiel — {{ $found->user->name }}
+                                    </span>
+                                @endif
+
+                                <div class="flex flex-col sm:flex-row gap-3 mt-4">
+                                    <form method="POST" action="{{ route('citizen.matches.dismiss', [$d, $found]) }}" class="flex-1"
+                                          @submit.prevent="$store.confirm.submit($el, {
+                                              title: 'Ce n\'est pas votre objet ?',
+                                              message: 'Cette correspondance ne vous sera plus proposée.',
+                                              confirmLabel: 'Écarter',
+                                          })">
+                                        @csrf
+                                        <button type="submit" class="w-full py-2.5 rounded-xl border border-gray-200 text-gray-600 font-medium hover:bg-gray-50">
+                                            Ce n'est pas mon objet
+                                        </button>
+                                    </form>
+                                    <form method="POST" action="{{ route('citizen.matches.claim', [$d, $found]) }}" class="flex-1"
+                                          @submit.prevent="$store.confirm.submit($el, {
+                                              title: 'Lancer la restitution de cet objet ?',
+                                              message: 'Vous confirmez que l\'objet trouvé est bien le vôtre. Vos coordonnées seront communiquées à la personne qui l\'a trouvé pour organiser la remise.',
+                                              subject: @js($d->confirmSubject()),
+                                              confirmLabel: 'Lancer la restitution',
+                                          })">
+                                        @csrf
+                                        <button type="submit" class="w-full py-2.5 rounded-xl bg-gradient-to-br from-brand-500 to-brand-600 text-white font-semibold inline-flex items-center justify-center gap-2">
+                                            <x-lucide name="handshake" class="w-4 h-4" /> C'est mon objet
+                                        </button>
+                                    </form>
+                                </div>
+                            </div>
+                        @endforeach
+                        <p class="text-xs text-amber-700 bg-amber-50 border border-amber-100 rounded-xl p-3 flex items-start gap-2">
+                            <x-lucide name="shield-alert" class="w-4 h-4 flex-shrink-0" />
+                            <span>Par sécurité, la restitution ne sera terminée que lorsque vous l'aurez <strong>chacun confirmée</strong> après la remise en main propre.</span>
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </template>
+    @endif
+
+    {{-- Fenêtre "Coordonnées de l'autre partie" : pendant la restitution uniquement (section 9) --}}
+    @if ($inRestitution)
+        @php $contact = $restitution->contactFor($d); @endphp
+        <template x-teleport="body">
+            <div x-show="contactOpen" x-transition.opacity style="display: none" @keydown.escape.window="contactOpen = false"
+                 class="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-gray-900/60" @click.self="contactOpen = false" role="dialog" aria-modal="true">
+                <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full">
+                    <div class="p-6 border-b border-gray-100 flex items-center justify-between gap-4">
+                        <h3 class="text-lg font-bold text-gray-800">{{ $d->type === \App\Enums\DeclarationType::Lost ? 'A retrouvé cet objet' : 'Propriétaire de l\'objet' }}</h3>
+                        <button type="button" @click="contactOpen = false" class="p-2 rounded-lg text-gray-400 hover:bg-gray-100" aria-label="Fermer">
+                            <x-lucide name="x" class="w-5 h-5" />
+                        </button>
+                    </div>
+                    <div class="p-6 space-y-3 text-sm">
+                        <p class="font-semibold text-gray-800 flex items-center gap-2">
+                            <x-lucide :name="$contact['official'] ? 'shield-check' : 'user'" class="w-5 h-5 text-brand-600" /> {{ $contact['name'] }}
+                        </p>
+                        @if ($contact['phone'])
+                            <a href="tel:{{ $contact['phone'] }}" class="flex items-center gap-2 text-gray-600 hover:text-brand-600"><x-lucide name="phone" class="w-4 h-4" /> {{ $contact['phone'] }}</a>
+                        @endif
+                        <a href="mailto:{{ $contact['email'] }}" class="flex items-center gap-2 text-gray-600 hover:text-brand-600"><x-lucide name="mail" class="w-4 h-4" /> {{ $contact['email'] }}</a>
+                    </div>
+                </div>
+            </div>
+        </template>
+    @endif
 
     {{-- Fenêtre "Détails de l'objet" --}}
     <template x-teleport="body">

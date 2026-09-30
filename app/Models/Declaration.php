@@ -121,6 +121,16 @@ class Declaration extends Model
         return ['name' => $this->title, 'idLabel' => $this->identifierLabel(), 'idValue' => $this->identifier];
     }
 
+    /** Restitution en cours ou terminée de cette déclaration (côté perte ou côté objet trouvé) */
+    public function restitution(): ?Restitution
+    {
+        return match ($this->type) {
+            DeclarationType::Lost => $this->restitutionAsLost,
+            DeclarationType::Found => $this->restitutionAsFound,
+            default => null,
+        };
+    }
+
     /** Catégorie affichée : "Pièce d'identité — CNIB" pour une pièce */
     public function categoryLabel(): string
     {

@@ -4,6 +4,7 @@ use App\Enums\DeclarationType;
 use App\Http\Controllers\Citizen\DeclarationController;
 use App\Http\Controllers\Citizen\DeclareController;
 use App\Http\Controllers\Citizen\OverviewController;
+use App\Http\Controllers\Citizen\RestitutionController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\ProfileController;
 use Illuminate\Http\Request;
@@ -33,6 +34,13 @@ Route::middleware(['auth', 'role:citizen'])->prefix('citoyen')->name('citizen.')
     Route::get('objets-trouves', [DeclarationController::class, 'index'])->defaults('type', DeclarationType::Found->value)->name('found');
     Route::get('c-est-a-moi', [DeclarationController::class, 'index'])->defaults('type', DeclarationType::Mine->value)->name('mine');
     Route::delete('declarations/{declaration}', [DeclarationController::class, 'destroy'])->name('declarations.destroy');
+
+    // Cycle de vie : correspondances, restitution, retrouvé / remis en recherche
+    Route::post('declarations/{declaration}/correspondances/{found}/ecarter', [RestitutionController::class, 'dismiss'])->name('matches.dismiss');
+    Route::post('declarations/{declaration}/correspondances/{found}/c-est-mon-objet', [RestitutionController::class, 'claim'])->name('matches.claim');
+    Route::post('restitutions/{restitution}/confirmer', [RestitutionController::class, 'confirm'])->name('restitutions.confirm');
+    Route::post('declarations/{declaration}/retrouve', [RestitutionController::class, 'markFound'])->name('declarations.mark-found');
+    Route::post('declarations/{declaration}/remettre-en-recherche', [RestitutionController::class, 'reopen'])->name('declarations.reopen');
 
     // Nouvelle déclaration
     Route::get('declarer', [DeclareController::class, 'create'])->name('declare');

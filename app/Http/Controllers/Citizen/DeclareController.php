@@ -37,6 +37,17 @@ class DeclareController extends Controller
                 ->find($request->integer('from_mine'));
         }
 
+        // Objet perdu puis retrouvé, à enregistrer dans "C'est à moi" : formulaire
+        // pré-rempli, photo de preuve à fournir (jamais pour une pièce d'identité)
+        $fromLost = null;
+        if ($type === DeclarationType::Mine && $request->filled('from_lost')) {
+            $fromLost = $request->user()->declarations()
+                ->ofType(DeclarationType::Lost)
+                ->whereIn('status', [DeclarationStatus::Found, DeclarationStatus::Returned])
+                ->where('category', '!=', Category::IdDocument)
+                ->find($request->integer('from_lost'));
+        }
+
         $fromOverview = ! $type || $origin === 'overview';
         $cancelRoute = match (true) {
             $fromOverview => 'citizen.home',
@@ -48,6 +59,7 @@ class DeclareController extends Controller
             'type' => $type,
             'fromOverview' => $fromOverview,
             'fromMine' => $fromMine,
+            'fromLost' => $fromLost,
             'cancelRoute' => $cancelRoute,
             'active' => $fromOverview ? 'overview' : ($origin === 'mine' ? 'mine' : $type->value),
         ]);
