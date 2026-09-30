@@ -38,10 +38,10 @@ class BrowseController extends Controller
     {
         $user = $request->user();
 
-        // Objet visible dans Parcourir, ou fiche consultée après vérification de son numéro
+        // Objet visible dans Parcourir, ou numéro exact vérifié par l'expéditeur (section 8)
         abort_unless(
             Declaration::browsable()->whereKey($declaration->id)->exists()
-                || ($user && $consultation->canConsult($user, $declaration)),
+                || $consultation->canContact($user, $declaration),
             404,
         );
 

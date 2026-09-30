@@ -34,7 +34,7 @@ class VerifyController extends Controller
             }
 
             $result = $verification->verify($category, $data['identifier'], $request->user());
-            $consultation->rememberVerified($request->user(), $result); // fiche consultable (section 8)
+            $consultation->afterVerification($request->user(), $result, (string) $request->ip()); // déclarant prévenu, message possible
         }
 
         return view('public.verify', ['result' => $result]);

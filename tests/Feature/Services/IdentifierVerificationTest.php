@@ -96,7 +96,7 @@ test("pièce d'identité : déclarée ou inconnue, sans notion d'objet recommand
     $declared = $this->verification->verify(Category::IdDocument, 'b123 456 789');
     $unknown = $this->verification->verify(Category::IdDocument, 'B999999999');
 
-    expect($declared->title())->toBe('Pièce déclarée sur GesKa')
+    expect($declared->title())->toBe('Pièce déclarée trouvée')
         ->and($declared->color())->toBe('amber')
         ->and($unknown->title())->toBe('Pièce inconnue');
 });

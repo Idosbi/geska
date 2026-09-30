@@ -2,15 +2,18 @@
 
 namespace App\Http\Controllers\Space;
 
+use App\Enums\DeclarationType;
 use App\Http\Controllers\Controller;
 use App\Support\BrowseFilters;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 /**
- * « Parcourir » intégré à l'espace autorité (docs/regles-et-parcours.md,
- * sections 9 et 15) : mêmes objets et filtres que la page publique, avec en
- * plus la recherche et l'affichage du numéro, et les coordonnées du déclarant.
+ * « Tous mes signalements » de l'autorité (docs/regles-et-parcours.md, section 15) :
+ * pour le moment, uniquement les objets déclarés par son service — perdus / volés
+ * et saisis / trouvés, tous statuts — en un seul tableau filtrable (recherche par
+ * numéro, type, catégorie, ville, tri). Les objets des citoyens restent visibles
+ * par la vérification d'un numéro.
  */
 class BrowseController extends Controller
 {
@@ -18,10 +21,13 @@ class BrowseController extends Controller
     {
         $filters = $request->validate(BrowseFilters::rules());
 
+        $query = $request->user()->declarations()
+            ->whereIn('type', [DeclarationType::Lost, DeclarationType::Found])
+            ->with(['restitutionAsLost', 'restitutionAsFound']);
+
         return view('space.browse', [
             'filters' => $filters,
-            'declarations' => BrowseFilters::query($filters, searchIdentifiers: true)
-                ->with('user')
+            'declarations' => BrowseFilters::apply($query, $filters, searchIdentifiers: true)
                 ->paginate(BrowseFilters::PER_PAGE_TABLE)
                 ->withQueryString(),
         ]);

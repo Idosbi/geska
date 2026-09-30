@@ -75,14 +75,15 @@ test('la colonne Suivi signale correspondances et restitutions', function () {
         ->assertSee('Restitution en cours');
 });
 
-test('Parcourir en tableau, avec le déclarant', function () {
+test('Tous mes signalements en tableau, sans les objets des citoyens', function () {
     $owner = User::factory()->create(['first_name' => 'Moussa', 'last_name' => 'Traoré']);
     Declaration::factory()->lost()->phone()->for($owner)->create();
+    seized($this->authority);
 
     $this->actingAs($this->authority)->get('/autorite/parcourir')
         ->assertSee('data-table', false)
-        ->assertSee('Déclarant')
-        ->assertSee('Moussa Traoré');
+        ->assertSee('data-total="1"', false)
+        ->assertDontSee('Moussa Traoré');
 });
 
 test('le citoyen garde les cartes, 12 par page', function () {

@@ -3,12 +3,18 @@
 namespace App\Services;
 
 use App\Enums\Category;
+use App\Enums\DeclarationType;
 use App\Models\Declaration;
+use App\Models\User;
 
 /**
- * Résultat d'une vérification, avec les textes à afficher. Une pièce
- * d'identité n'a pas de notion d'achat "recommandé" : elle est seulement
- * déclarée ou inconnue.
+ * Résultat d'une vérification, avec les textes à afficher selon la situation et
+ * celui qui vérifie (docs/regles-et-parcours.md, section 8) :
+ * - objet déclaré TROUVÉ : « quelqu'un a déclaré l'avoir trouvé » (c'est peut-être
+ *   le propriétaire qui cherche : jamais « non recommandé ») ;
+ * - objet déclaré PERDU, ou enregistré par quelqu'un d'autre : « non recommandé » ;
+ * - autorité : pas de « non recommandé », mais qui l'a déclaré.
+ * Une pièce d'identité n'a pas de notion d'achat : « déclarée perdue / trouvée ».
  */
 final class VerificationResult
 {
@@ -16,6 +22,7 @@ final class VerificationResult
         public readonly VerificationOutcome $outcome,
         public readonly Category $category,
         public readonly ?Declaration $declaration = null,
+        public readonly ?User $viewer = null,
     ) {
     }
 
@@ -24,17 +31,27 @@ final class VerificationResult
         return $this->declaration !== null;
     }
 
-    /** Couleur Tailwind du résultat : red, blue, amber ou gray */
+    /** L'objet de quelqu'un d'autre : on peut laisser un message à son déclarant */
+    public function canLeaveMessage(): bool
+    {
+        return $this->isMatch() && $this->outcome !== VerificationOutcome::Owner && ! $this->viewer?->isAuthority();
+    }
+
+    /** Déclaré trouvé par quelqu'un (et non perdu ni enregistré) */
+    public function isFound(): bool
+    {
+        return $this->declaration?->type === DeclarationType::Found;
+    }
+
+    /** Couleur Tailwind du résultat : red, green, blue, amber ou gray */
     public function color(): string
     {
-        if ($this->category === Category::IdDocument) {
-            return $this->isMatch() ? 'amber' : 'gray';
-        }
-
-        return match ($this->outcome) {
-            VerificationOutcome::Flagged, VerificationOutcome::OwnedByOther => 'red',
-            VerificationOutcome::Owner => 'blue',
-            VerificationOutcome::Unknown => 'gray',
+        return match (true) {
+            ! $this->isMatch() => 'gray',
+            $this->outcome === VerificationOutcome::Owner => 'blue',
+            $this->viewer?->isAuthority() || $this->category === Category::IdDocument => 'amber',
+            $this->isFound() => 'green',
+            default => 'red',
         };
     }
 
@@ -42,8 +59,9 @@ final class VerificationResult
     {
         return match ($this->color()) {
             'red' => 'triangle-alert',
+            'green' => 'hand-helping',
             'blue' => 'user-check',
-            'amber' => 'id-card',
+            'amber' => $this->category === Category::IdDocument ? 'id-card' : 'shield-check',
             default => 'search',
         };
     }
@@ -58,6 +76,7 @@ final class VerificationResult
     {
         return match ($this->color()) {
             'red' => ['box' => 'bg-red-50 border-red-200', 'badge' => 'bg-red-100', 'icon' => 'text-red-600', 'title' => 'text-red-700'],
+            'green' => ['box' => 'bg-green-50 border-green-200', 'badge' => 'bg-green-100', 'icon' => 'text-green-600', 'title' => 'text-green-700'],
             'blue' => ['box' => 'bg-blue-50 border-blue-200', 'badge' => 'bg-blue-100', 'icon' => 'text-blue-600', 'title' => 'text-blue-700'],
             'amber' => ['box' => 'bg-amber-50 border-amber-200', 'badge' => 'bg-amber-100', 'icon' => 'text-amber-600', 'title' => 'text-amber-700'],
             default => ['box' => 'bg-gray-50 border-gray-200', 'badge' => 'bg-gray-200', 'icon' => 'text-gray-600', 'title' => 'text-gray-700'],
@@ -66,30 +85,49 @@ final class VerificationResult
 
     public function title(): string
     {
-        if ($this->category === Category::IdDocument) {
-            return $this->isMatch() ? 'Pièce déclarée sur GesKa' : 'Pièce inconnue';
+        $isDocument = $this->category === Category::IdDocument;
+
+        if (! $this->isMatch()) {
+            return $isDocument ? 'Pièce inconnue' : 'Objet inconnu';
+        }
+        if ($this->outcome === VerificationOutcome::Owner) {
+            return 'Cet objet vous appartient';
         }
 
-        return match ($this->outcome) {
-            VerificationOutcome::Flagged, VerificationOutcome::OwnedByOther => 'Objet non recommandé',
-            VerificationOutcome::Owner => 'Cet objet vous appartient',
-            VerificationOutcome::Unknown => 'Objet inconnu',
+        // Autorité : qui l'a déclaré, sans « non recommandé »
+        if ($this->viewer?->isAuthority()) {
+            return match ($this->declaration->type) {
+                DeclarationType::Lost => 'Déclaré perdu par '.$this->declaration->user->name,
+                DeclarationType::Found => 'Déclaré trouvé par '.$this->declaration->user->name,
+                DeclarationType::Mine => 'Enregistré par '.$this->declaration->user->name,
+            };
+        }
+
+        return match (true) {
+            $isDocument => $this->isFound() ? 'Pièce déclarée trouvée' : 'Pièce déclarée perdue',
+            $this->isFound() => "Quelqu'un a déclaré avoir trouvé cet objet",
+            default => 'Objet non recommandé',
         };
     }
 
     public function message(): string
     {
-        if ($this->category === Category::IdDocument) {
-            return $this->isMatch()
-                ? "Cette pièce d'identité a été déclarée perdue ou trouvée."
-                : 'Aucune déclaration pour ce numéro de pièce.';
+        if (! $this->isMatch()) {
+            return $this->category === Category::IdDocument
+                ? 'Aucune déclaration pour ce numéro de pièce.'
+                : 'Non enregistré dans notre base de données.';
+        }
+        if ($this->outcome === VerificationOutcome::Owner) {
+            return 'Vous avez déclaré cet appareil comme votre propriété. Aucune action requise.';
         }
 
-        return match ($this->outcome) {
-            VerificationOutcome::Flagged => 'Signalé comme perdu ou volé, d\'après notre base de données.',
-            VerificationOutcome::OwnedByOther => 'Cet objet a déjà un propriétaire enregistré dans notre base de données.',
-            VerificationOutcome::Owner => 'Vous avez déclaré cet appareil comme votre propriété. Aucune action requise.',
-            VerificationOutcome::Unknown => 'Non enregistré dans notre base de données.',
+        $d = $this->declaration;
+        $where = collect([$d->city, $d->event_date ? 'le '.$d->event_date->isoFormat('D MMMM YYYY') : null])->filter()->join(', ');
+
+        return match (true) {
+            $d->type === DeclarationType::Mine => 'Cet objet a déjà un propriétaire enregistré dans notre base de données.',
+            $this->isFound() => 'Déclaré trouvé'.($where ? ' à '.$where : '').". Si c'est le vôtre, laissez un message à la personne qui l'a trouvé.",
+            default => 'Déclaré perdu ou volé'.($where ? ' à '.$where : '').'.',
         };
     }
 }

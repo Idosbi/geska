@@ -39,16 +39,16 @@ final class IdentifierVerification
             return in_array($d->status, $statuses, true);
         });
         if ($flagged) {
-            return new VerificationResult(VerificationOutcome::Flagged, $category, $flagged);
+            return new VerificationResult(VerificationOutcome::Flagged, $category, $flagged, $viewer);
         }
 
         $owned = $candidates->first(fn (Declaration $d) => $d->type === DeclarationType::Mine && $d->status === DeclarationStatus::Owned);
         if ($owned) {
             $isViewersOwn = $viewer && $owned->user_id === $viewer->id;
 
-            return new VerificationResult($isViewersOwn ? VerificationOutcome::Owner : VerificationOutcome::OwnedByOther, $category, $owned);
+            return new VerificationResult($isViewersOwn ? VerificationOutcome::Owner : VerificationOutcome::OwnedByOther, $category, $owned, $viewer);
         }
 
-        return new VerificationResult(VerificationOutcome::Unknown, $category);
+        return new VerificationResult(VerificationOutcome::Unknown, $category, viewer: $viewer);
     }
 }

@@ -29,8 +29,7 @@ test('objet déclaré perdu : non recommandé, sans rien révéler du déclarant
         ->assertSee('data-verification="flagged"', false)
         ->assertSee('Objet non recommandé')
         ->assertDontSee('Moussa')
-        ->assertDontSee('+22670998877')
-        ->assertDontSee('Tecno Spark');
+        ->assertDontSee('+22670998877');
 });
 
 test("fiche C'est à moi d'un autre : non recommandé ; numéro inconnu : objet inconnu", function () {
@@ -50,7 +49,7 @@ test('un fragment de numéro ne suffit jamais', function () {
 test("pièce d'identité : seulement « déclarée » ou « inconnue »", function () {
     Declaration::factory()->found()->idDocument(IdDocumentType::Cnib)->create(['identifier' => 'B123456789']);
 
-    $this->get(verifyUrl('b 1234 56789', 'id_document'))->assertSee('Pièce déclarée sur GesKa');
+    $this->get(verifyUrl('b 1234 56789', 'id_document'))->assertSee('Pièce déclarée trouvée');
     $this->get(verifyUrl('B987654321', 'id_document'))->assertSee('Pièce inconnue');
 });
 

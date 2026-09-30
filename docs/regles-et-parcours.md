@@ -207,26 +207,32 @@ Le compteur « Objets perdus » ne compte que les pertes en cours.
 
 - **Numéro exact uniquement**, pour toutes les catégories (décision Laravel : dans la
   maquette, un fragment d'IMEI suffisait encore — faille corrigée).
-- Résultats :
+- Résultats, selon la situation et celui qui vérifie :
 
-| Situation | Téléphone / ordinateur | Pièce d'identité |
-|---|---|---|
-| Déclaré perdu ou trouvé | 🔴 « Objet non recommandé » — signalé perdu ou volé | « Pièce déclarée sur GesKa » |
-| Fiche C'est à moi d'un autre | 🔴 « Objet non recommandé » — a déjà un propriétaire | — |
-| Ma propre fiche C'est à moi | 🔵 « Cet objet vous appartient » | — |
-| Aucune déclaration | ⚫ « Objet inconnu » | « Pièce inconnue » |
+| Situation | Citoyen / visiteur (téléphone, ordinateur) | Pièce d'identité | Autorité |
+|---|---|---|---|
+| Déclaré **perdu** | 🔴 « Objet non recommandé » — déclaré perdu ou volé (ville, date) | « Pièce déclarée perdue » | « Déclaré perdu par X » + déclaration et coordonnées |
+| Déclaré **trouvé** | 🟢 « Quelqu'un a déclaré avoir trouvé cet objet » (ville, date) — jamais « non recommandé » | « Pièce déclarée trouvée » | « Déclaré trouvé par X » + détails |
+| Fiche C'est à moi d'un autre | 🔴 « Objet non recommandé » — a déjà un propriétaire | — | « Enregistré par X » + détails |
+| Ma propre fiche C'est à moi | 🔵 « Cet objet vous appartient » | — | — |
+| Aucune déclaration | ⚫ « Objet inconnu » | « Pièce inconnue » | idem |
 
 - Un signalement perdu/volé l'emporte toujours sur une fiche C'est à moi.
-- Après une vérification positive, un **citoyen connecté** peut consulter la **fiche de
-  l'objet** (`/objets/{id}/fiche`) : titre, catégorie, statut, lieu, date, photo, **nom du
-  déclarant** (jamais son téléphone ni son email), et « Contacter » (message relayé, même
-  pour une fiche C'est à moi). La fiche n'est accessible qu'après avoir vérifié le numéro
-  exact (mémorisé en session, par compte) : on ne l'ouvre pas en devinant l'adresse.
-- Le déclarant est notifié « Votre objet a été consulté » **sans savoir qui** a consulté,
-  au plus une fois par 24 h par consultant (table `declaration_consultations`).
-- Pas de fiche ni de notification pour sa propre fiche C'est à moi, ni pour une autorité
-  (elle voit déjà la déclaration et le déclarant dans sa vérification ; ne pas alerter
-  pendant une enquête). Un visiteur est invité à se connecter.
+- **Objet de quelqu'un d'autre** (citoyen ou visiteur) : bouton **« Laisser un message »**
+  directement dans le résultat (message relayé comme « Contacter » ; un visiteur donne son
+  nom et son email), même pour une fiche C'est à moi absente de Parcourir. Le message
+  n'est possible qu'après avoir vérifié le numéro exact (mémorisé en session, par compte
+  ou pour le visiteur). Invitation à **déclarer l'objet** (« Vous l'avez trouvé ? » /
+  « C'est le vôtre ? ») : la déclaration sera rapprochée automatiquement ; un visiteur est
+  invité à se connecter pour le faire.
+- **Nom du déclarant** : affiché à un utilisateur connecté ; **jamais à un visiteur non
+  connecté** ; jamais son téléphone ni son email (sauf autorité).
+- Le déclarant est notifié « Votre objet a été vérifié » à **chaque vérification
+  positive**, **sans savoir qui** : « par un visiteur non connecté » ou « par un
+  utilisateur de GesKa », au plus une fois par 24 h pour une même personne (son compte, ou
+  une empreinte de son adresse IP — table `declaration_consultations`).
+- Jamais de notification ni de message pour son propre objet, ni pour une autorité (elle
+  voit déjà la déclaration et le déclarant ; ne pas alerter pendant une enquête).
 
 ---
 
@@ -236,7 +242,7 @@ Le compteur « Objets perdus » ne compte que les pertes en cours.
 |---|---|---|---|---|
 | Titre, catégorie, ville, lieu, date, photo | ✅ | ✅ | ✅ | ✅ |
 | Numéro (IMEI / MAC / pièce) | ❌ jamais | déjà connu du consultant | ✅ | ✅ |
-| Nom du déclarant | ❌ | ✅ | ✅ | ✅ |
+| Nom du déclarant | ❌ | ✅ connecté · ❌ visiteur | ✅ | ✅ |
 | Téléphone du déclarant | ❌ | ❌ (règle fixe) | ✅ | ✅ |
 | Email du déclarant | ❌ | ❌ | ✅ | ✅ |
 
@@ -413,10 +419,10 @@ du destinataire).
   jamais de fiche créée par « Je l'ai retrouvé » ou une restitution ; pas de « Je l'ai perdu ».
 - **Restitution** : même circuit à double validation qu'entre citoyens ; chacun confirme
   depuis son espace ; le téléphone du service est communiqué à l'autre partie.
-- **Parcourir intégré** (`/autorite/parcourir`) : mêmes objets et filtres que le public, avec
-  le **numéro**, la **recherche par numéro** (jamais en public) et les **coordonnées du
-  déclarant** (nom, téléphone, email) à la place de « Contacter ». Ses propres signalements
-  mènent à leur page détails.
+- **Tous mes signalements** (`/autorite/parcourir`) : pour le moment, uniquement les objets
+  déclarés par son service (perdus / volés et saisis / trouvés, tous statuts) en un seul
+  tableau, avec la **recherche par numéro** ; chaque ligne mène à sa page détails. Les
+  objets des citoyens restent accessibles par la vérification d'un numéro.
 - **Vérification** (vue d'ensemble, ou `/verifier` connecté) : en plus du résultat, la
   déclaration trouvée (type, statut, lieu, date) et son déclarant.
 - **Paramètres › Gérer mon compte** : bloc « Mon service » (logo modifiable ; nom, code et

@@ -1,15 +1,15 @@
 {{--
-    « Parcourir » intégré à l'espace autorité (docs/regles-et-parcours.md, sections 9 et 15) :
-    mêmes objets et filtres que la page publique, en tableau (25 lignes par page), avec le
-    numéro et les coordonnées du déclarant. Ses propres signalements mènent à leur page détails.
+    « Tous mes signalements » de l'autorité (docs/regles-et-parcours.md, section 15) : les objets
+    déclarés par son service (perdus / volés et saisis / trouvés, tous statuts) en un seul tableau
+    filtrable, 25 lignes par page ; chaque ligne mène à sa page détails.
 --}}
 @use('App\Enums\DeclarationType')
 
 @php $viewer = auth()->user(); @endphp
 
-<x-space-layout title="Parcourir" active="browse">
+<x-space-layout title="Tous mes signalements" active="browse">
     <p class="text-gray-500 mb-6">
-        Objets perdus et trouvés déclarés sur GesKa, avec leur numéro et les coordonnées du déclarant.
+        Tous les objets signalés par votre service, perdus / volés et saisis / trouvés, en une seule liste.
         Recherchez aussi par IMEI, adresse MAC ou numéro de pièce.
     </p>
 
@@ -27,10 +27,10 @@
     @if ($declarations->isEmpty())
         <div class="text-center py-16 text-gray-400">
             <x-lucide name="package-search" class="w-16 h-16 mx-auto mb-4 opacity-50" />
-            <p>Aucun objet ne correspond à votre recherche.</p>
+            <p>{{ array_filter($filters) ? 'Aucun objet ne correspond à votre recherche.' : "Votre service n'a encore rien signalé." }}</p>
         </div>
     @else
-        <x-declarations-table :declarations="$declarations" with-declarant />
+        <x-declarations-table :declarations="$declarations" />
     @endif
 
     <x-pagination :paginator="$declarations" />

@@ -11,7 +11,6 @@ use App\Http\Controllers\Admin\UserController as AdminUserController;
 use App\Http\Controllers\Citizen\ProfileController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\Public\BrowseController;
-use App\Http\Controllers\Public\ConsultController;
 use App\Http\Controllers\Public\HomeController;
 use App\Http\Controllers\Public\PageController;
 use App\Http\Controllers\Public\VerifyController;
@@ -33,8 +32,6 @@ Route::get('/verifier', VerifyController::class)->middleware('throttle:20,1')->n
 Route::get('/parcourir', [BrowseController::class, 'index'])->name('browse');
 // 5 messages par 10 minutes : "Contacter" ne doit pas servir à spammer les déclarants
 Route::post('/parcourir/{declaration}/contacter', [BrowseController::class, 'contact'])->middleware('throttle:5,10')->name('browse.contact');
-// Fiche d'un objet après vérification de son numéro (citoyen connecté, section 8)
-Route::get('/objets/{declaration}/fiche', [ConsultController::class, 'show'])->middleware('auth')->name('consult');
 Route::get('/faq', [PageController::class, 'faq'])->name('faq');
 Route::get('/a-propos', [PageController::class, 'about'])->name('about');
 Route::get('/contact', [PageController::class, 'contact'])->name('contact');

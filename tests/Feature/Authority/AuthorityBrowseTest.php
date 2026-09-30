@@ -17,32 +17,23 @@ beforeEach(function () {
     ]);
 });
 
-describe('Parcourir', function () {
-    test("l'autorité voit le numéro et les coordonnées du déclarant", function () {
-        Declaration::factory()->lost()->phone()->for($this->owner)->create(['identifier' => '356938035643809', 'title' => 'Tecno Spark 10']);
+describe('Tous mes signalements', function () {
+    test("seulement les objets déclarés par le service, perdus et trouvés, tous statuts", function () {
+        $lost = Declaration::factory()->lost()->phone()->for($this->authority)->create(['title' => 'Téléphone volé signalé', 'is_official' => true]);
+        Declaration::factory()->found()->for($this->authority)->create(['title' => 'Pièce rendue', 'status' => DeclarationStatus::Returned, 'is_official' => true]);
+        Declaration::factory()->lost()->phone()->for($this->owner)->create(['title' => 'Perte d\'un citoyen']);
 
         $this->actingAs($this->authority)->get('/autorite/parcourir')->assertOk()
-            ->assertSee('Tecno Spark 10')
-            ->assertSee('356938035643809')
-            ->assertSee('Moussa Traoré')
-            ->assertSee('+22670998877')
-            ->assertSee('moussa@example.com');
-    });
-
-    test('mêmes objets visibles que la page publique', function () {
-        Declaration::factory()->lost()->for($this->owner)->create(['title' => 'Perte recherchée']);
-        Declaration::factory()->mine()->for($this->owner)->create(['title' => 'Fiche privée']);
-        Declaration::factory()->found()->create(['title' => 'Déjà restitué', 'status' => DeclarationStatus::Returned]);
-
-        $this->actingAs($this->authority)->get('/autorite/parcourir')
-            ->assertSee('Perte recherchée')
-            ->assertDontSee('Fiche privée')
-            ->assertDontSee('Déjà restitué');
+            ->assertSee('Tous mes signalements')
+            ->assertSee('Téléphone volé signalé')
+            ->assertSee('Pièce rendue')
+            ->assertDontSee('Perte d&#039;un citoyen', false)
+            ->assertSee(route('authority.declarations.show', $lost), false);
     });
 
     test('recherche par numéro, quelle que soit la saisie ; jamais pour le public', function () {
-        Declaration::factory()->lost()->idDocument(IdDocumentType::Cnib)->for($this->owner)->create(['identifier' => 'B123456789']);
-        Declaration::factory()->lost()->phone()->for($this->owner)->create(['identifier' => '490154203237518', 'title' => 'Autre objet']);
+        Declaration::factory()->found()->idDocument(IdDocumentType::Cnib)->for($this->authority)->create(['identifier' => 'B123456789', 'is_official' => true]);
+        Declaration::factory()->found()->phone()->for($this->authority)->create(['identifier' => '490154203237518', 'title' => 'Autre objet', 'is_official' => true]);
 
         $this->actingAs($this->authority)->get('/autorite/parcourir?q='.urlencode('b 1234-56789'))
             ->assertSee('data-total="1"', false)
@@ -53,15 +44,7 @@ describe('Parcourir', function () {
         $this->get('/parcourir?q=B123456789')->assertSee('data-total="0"', false);
     });
 
-    test('ses propres signalements mènent à leur page détails', function () {
-        $own = Declaration::factory()->found()->for($this->authority)->create(['is_official' => true]);
-
-        $this->actingAs($this->authority)->get('/autorite/parcourir')
-            ->assertSee(route('authority.declarations.show', $own), false)
-            ->assertSee('Votre signalement');
-    });
-
-    test('le lien Parcourir est actif dans le menu, et réservé à l\'autorité', function () {
+    test("le lien du menu s'appelle « Tous mes signalements » et reste réservé à l'autorité", function () {
         $html = $this->actingAs($this->authority)->get('/autorite/parcourir')->getContent();
         expect($html)->toMatch('/data-menu="browse"\s+aria-current="page"/');
 
@@ -69,7 +52,7 @@ describe('Parcourir', function () {
     });
 
     test('filtres et pagination en français', function () {
-        Declaration::factory()->count(27)->found()->phone()->create();
+        Declaration::factory()->count(27)->found()->phone()->for($this->authority)->create(['is_official' => true]);
 
         $this->actingAs($this->authority)->get('/autorite/parcourir?type=found')
             ->assertSee('Page 1 sur 2')
@@ -93,14 +76,15 @@ describe('vérification', function () {
         }
     });
 
-    test('un citoyen ou un visiteur ne voit jamais ces détails', function () {
+    test('un citoyen voit seulement le nom ; un visiteur, rien du déclarant', function () {
         Declaration::factory()->lost()->phone()->for($this->owner)->create(['identifier' => '356938035643809']);
         $url = '?category=phone&identifier=356938035643809';
 
         $this->actingAs(User::factory()->create())->get('/citoyen'.$url)
             ->assertSee('data-verification="flagged"', false)
             ->assertDontSee('data-verification-details', false)
-            ->assertDontSee('Moussa');
+            ->assertSee('Moussa Traoré')
+            ->assertDontSee('+22670998877');
         auth()->logout();
         $this->get('/verifier'.$url)->assertDontSee('data-verification-details', false)->assertDontSee('Moussa');
     });

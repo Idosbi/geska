@@ -49,7 +49,7 @@ final class SpaceMenu
             Role::Authority => [
                 ['title' => null, 'items' => [
                     ['key' => 'overview', 'label' => "Vue d'ensemble", 'icon' => 'layout-dashboard', 'route' => 'authority.home'],
-                    ['key' => 'browse', 'label' => 'Parcourir', 'icon' => 'layout-grid', 'route' => 'authority.browse'],
+                    ['key' => 'browse', 'label' => 'Tous mes signalements', 'icon' => 'layout-grid', 'route' => 'authority.browse'],
                 ]],
                 ['title' => 'Signalements', 'items' => [
                     ['key' => 'lost', 'label' => 'Perdus / volés', 'icon' => 'search', 'route' => 'authority.lost', 'count' => 'lost'],

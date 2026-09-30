@@ -11,15 +11,16 @@ use Illuminate\Notifications\Notification;
 use Illuminate\Support\Carbon;
 
 /**
- * Au déclarant : quelqu'un a vérifié le numéro de son objet puis consulté sa
- * fiche (docs/regles-et-parcours.md, sections 8 et 10). Jamais l'identité du
- * consultant ; au plus une fois par 24 h pour un même consultant.
+ * Au déclarant : quelqu'un a vérifié le numéro de son objet (docs/regles-et-parcours.md,
+ * sections 8 et 10). Jamais l'identité du consultant — seulement s'il était connecté
+ * ou non ; au plus une fois par 24 h pour un même consultant.
  */
 class ObjectConsulted extends Notification
 {
     public function __construct(
         public readonly Declaration $declaration,
         public readonly Carbon $consultedAt,
+        public readonly bool $anonymous = false,
     ) {
     }
 
@@ -37,7 +38,7 @@ class ObjectConsulted extends Notification
     public function toArray(object $notifiable): array
     {
         return [
-            'title' => $this->declaration->type === DeclarationType::Found ? 'Un objet que vous avez déclaré a été consulté' : 'Votre objet a été consulté',
+            'title' => $this->declaration->type === DeclarationType::Found ? 'Un objet que vous avez déclaré a été vérifié' : 'Votre objet a été vérifié',
             'message' => $this->message(),
             'link' => Space::route('declarations.show', $this->declaration, false, $notifiable),
             'declaration_id' => $this->declaration->id,
@@ -56,7 +57,8 @@ class ObjectConsulted extends Notification
 
     private function message(): string
     {
-        return '« '.$this->declaration->title.' » a été consulté après une vérification de son numéro, le '
-            .$this->consultedAt->isoFormat('D MMMM YYYY [à] HH[h]mm').'.';
+        return 'Le numéro de « '.$this->declaration->title.' » a été vérifié par '
+            .($this->anonymous ? 'un visiteur non connecté' : 'un utilisateur de GesKa')
+            .', le '.$this->consultedAt->isoFormat('D MMMM YYYY [à] HH[h]mm').'.';
     }
 }

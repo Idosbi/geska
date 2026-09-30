@@ -36,7 +36,7 @@ class OverviewController extends Controller
             }
 
             $result = $verification->verify($category, $data['identifier'], $user);
-            $consultation->rememberVerified($user, $result); // fiche consultable (section 8)
+            $consultation->afterVerification($user, $result, (string) $request->ip()); // déclarant prévenu, message possible
         }
 
         return $this->view($user, $result);
