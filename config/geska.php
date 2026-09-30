@@ -20,4 +20,9 @@ return [
     // Photos (déclarations, avatars) : taille maximale en kilo-octets
     'photo_max_kb' => 2048,
 
+    // Coordonnées publiques de l'équipe (pied de page, page Contact)
+    'contact' => [
+        'email' => env('GESKA_CONTACT_EMAIL', 'contact@geska.bf'),
+    ],
+
 ];

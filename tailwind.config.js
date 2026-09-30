@@ -23,6 +23,16 @@ export default {
                 // pour pouvoir la changer en un seul endroit.
                 brand: colors.orange,
             },
+            // Illustration flottante du hero de l'accueil
+            keyframes: {
+                float: {
+                    '0%, 100%': { transform: 'translateY(0)' },
+                    '50%': { transform: 'translateY(-12px)' },
+                },
+            },
+            animation: {
+                float: 'float 6s ease-in-out infinite',
+            },
         },
     },
 

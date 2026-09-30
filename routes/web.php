@@ -9,12 +9,15 @@ use App\Http\Controllers\Citizen\ProfileController;
 use App\Http\Controllers\Citizen\RestitutionController;
 use App\Http\Controllers\Citizen\SupportController;
 use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\Public\HomeController;
+use App\Http\Controllers\Public\VerifyController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', function () {
-    return view('welcome');
-})->name('home');
+// Site public (docs/regles-et-parcours.md, section 13)
+Route::get('/', HomeController::class)->name('home');
+// 20 vérifications par minute : on ne doit pas pouvoir énumérer les numéros
+Route::get('/verifier', VerifyController::class)->middleware('throttle:20,1')->name('verify');
 
 // Lien générique "Mon espace" : renvoie vers l'espace du rôle connecté
 Route::get('/tableau-de-bord', function (Request $request) {

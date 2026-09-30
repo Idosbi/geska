@@ -86,7 +86,7 @@ final class VerificationResult
         }
 
         return match ($this->outcome) {
-            VerificationOutcome::Flagged => 'Signalé comme perdu ou volé, selon notre base de données.',
+            VerificationOutcome::Flagged => 'Signalé comme perdu ou volé, d\'après notre base de données.',
             VerificationOutcome::OwnedByOther => 'Cet objet a déjà un propriétaire enregistré dans notre base de données.',
             VerificationOutcome::Owner => 'Vous avez déclaré cet appareil comme votre propriété. Aucune action requise.',
             VerificationOutcome::Unknown => 'Non enregistré dans notre base de données.',
