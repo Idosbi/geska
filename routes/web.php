@@ -7,6 +7,7 @@ use App\Http\Controllers\Admin\MessageController as AdminMessageController;
 use App\Http\Controllers\Admin\OverviewController as AdminOverviewController;
 use App\Http\Controllers\Admin\RestitutionController as AdminRestitutionController;
 use App\Http\Controllers\Admin\TestimonialController as AdminTestimonialController;
+use App\Http\Controllers\Admin\UserController as AdminUserController;
 use App\Http\Controllers\Citizen\ProfileController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\Public\BrowseController;
@@ -148,6 +149,11 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
 
     Route::get('messages', [AdminMessageController::class, 'index'])->name('messages');
     Route::post('messages/{message}/lu', [AdminMessageController::class, 'markRead'])->name('messages.read');
+
+    Route::get('utilisateurs', [AdminUserController::class, 'index'])->name('users');
+    Route::get('utilisateurs/{user}', [AdminUserController::class, 'show'])->name('users.show');
+    Route::post('utilisateurs/{user}/suspendre', [AdminUserController::class, 'suspend'])->name('users.suspend');
+    Route::post('utilisateurs/{user}/reactiver', [AdminUserController::class, 'reactivate'])->name('users.reactivate');
 
     Route::get('autorites', [AdminAuthorityController::class, 'index'])->name('authorities');
     Route::post('autorites', [AdminAuthorityController::class, 'store'])->name('authorities.store');

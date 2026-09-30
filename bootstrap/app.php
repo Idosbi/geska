@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnsureNotSuspended;
 use App\Http\Middleware\EnsureRole;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -17,6 +18,9 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'role' => EnsureRole::class,
         ]);
+
+        // Compte suspendu par l'admin : déconnecté même avec une session ouverte
+        $middleware->web(append: [EnsureNotSuspended::class]);
 
         // Utilisateur déjà connecté qui revient sur /login ou /register :
         // renvoyé vers l'espace de son rôle

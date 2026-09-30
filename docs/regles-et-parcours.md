@@ -378,6 +378,13 @@ de compte, Avis, Messages à l'équipe · **Comptes** : Comptes autorité), `/ad
 - **Avis** : tous / publiés / masqués ; masquer ou republier (confirmation).
 - **Messages à l'équipe** (Contact, Aide et support ; jamais les « Contacter ») : répondre
   par email, marquer lu.
+- **Utilisateurs** (citoyens) : recherche par nom, email ou téléphone ; état (actifs,
+  suspendus, suppression demandée) ; ville. Fiche : profil complet, déclarations par type,
+  restitutions terminées, ses déclarations (tableau), ses avis. **Suspendre** (motif
+  obligatoire, envoyé par email ; refusé pendant une restitution en cours) : plus de
+  connexion — une session ouverte est fermée à la requête suivante —, déclarations
+  retirées de Parcourir et des rapprochements (la vérification d'un numéro continue de
+  signaler ses objets perdus). **Réactiver** : tout redevient visible, le citoyen est prévenu.
 - **Comptes autorité** : créer (nom du service, code `police-ouagadougou` unique, ville,
   email, mot de passe confirmé) ; **modifier** le nom, le code et la ville (le service ne le
   peut pas) ; supprimer avec ses signalements, sauf pendant une restitution. Le compte se connecte par email et arrive dans l'espace autorité.

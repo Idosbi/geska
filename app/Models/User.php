@@ -70,6 +70,7 @@ class User extends Authenticatable
             'phone_is_whatsapp' => 'boolean',
             'email_verified_at' => 'datetime',
             'deletion_requested_at' => 'datetime',
+            'suspended_at' => 'datetime',
             'password' => 'hashed',
         ];
     }
@@ -112,6 +113,12 @@ class User extends Authenticatable
         return Attribute::get(fn () => mb_strtoupper(
             mb_substr($this->first_name ?? $this->name, 0, 1).mb_substr($this->last_name ?? '', 0, 1)
         ));
+    }
+
+    /** Suspendu par l'admin : plus de connexion, déclarations masquées (section 14) */
+    public function isSuspended(): bool
+    {
+        return $this->suspended_at !== null;
     }
 
     public function isCitizen(): bool

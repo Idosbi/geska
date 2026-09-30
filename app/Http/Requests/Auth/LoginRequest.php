@@ -56,6 +56,15 @@ class LoginRequest extends FormRequest
         }
 
         RateLimiter::clear($this->throttleKey());
+
+        // Compte suspendu par l'admin (section 14) : bon mot de passe, mais pas d'accès
+        if (Auth::user()->isSuspended()) {
+            Auth::guard('web')->logout();
+
+            throw ValidationException::withMessages([
+                'login' => "Ce compte est suspendu. Contactez l'équipe GesKa pour en savoir plus.",
+            ]);
+        }
     }
 
     /**

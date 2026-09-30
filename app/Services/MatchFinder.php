@@ -61,6 +61,7 @@ final class MatchFinder
             ->where('status', $wantedStatus)
             ->where('category', $declaration->category)
             ->where('user_id', '!=', $declaration->user_id) // jamais avec soi-même
+            ->whereHas('user', fn (Builder $u) => $u->whereNull('suspended_at')) // ni avec un compte suspendu
             ->where(fn (Builder $q) => $this->matchingCriteria($q, $declaration));
 
         // Correspondances écartées par le propriétaire de la perte

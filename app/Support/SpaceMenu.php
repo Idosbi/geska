@@ -76,6 +76,7 @@ final class SpaceMenu
                     ['key' => 'messages', 'label' => "Messages à l'équipe", 'icon' => 'inbox', 'route' => 'admin.messages', 'count' => 'messages'],
                 ]],
                 ['title' => 'Comptes', 'items' => [
+                    ['key' => 'users', 'label' => 'Utilisateurs', 'icon' => 'users', 'route' => 'admin.users'],
                     ['key' => 'authorities', 'label' => 'Comptes autorité', 'icon' => 'shield-check', 'route' => 'admin.authorities', 'count' => 'authorities'],
                 ]],
             ],

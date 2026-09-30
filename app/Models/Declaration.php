@@ -260,6 +260,8 @@ class Declaration extends Model
      */
     public function scopeBrowsable(Builder $query): void
     {
+        // Jamais les déclarations d'un compte suspendu (section 14)
+        $query->whereHas('user', fn (Builder $u) => $u->whereNull('suspended_at'));
         $query->where(fn (Builder $q) => $q
             ->where(fn (Builder $l) => $l->where('type', DeclarationType::Lost)->where('status', DeclarationStatus::Searching))
             ->orWhere(fn (Builder $f) => $f->where('type', DeclarationType::Found)->where('status', DeclarationStatus::Found)));
