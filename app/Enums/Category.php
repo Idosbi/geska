@@ -27,7 +27,7 @@ enum Category: string
         return match ($this) {
             self::Phone => 'smartphone',
             self::Computer => 'laptop',
-            self::IdDocument => 'contact-2',
+            self::IdDocument => 'id-card',
         };
     }
 

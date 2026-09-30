@@ -8,6 +8,8 @@ export default {
         './vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php',
         './storage/framework/views/*.php',
         './resources/views/**/*.blade.php',
+        // Classes Tailwind écrites dans le PHP (ex. VerificationResult::classes() dans app/Services)
+        './app/**/*.php',
     ],
 
     theme: {
