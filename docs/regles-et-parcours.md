@@ -385,6 +385,8 @@ de compte, Avis, Messages à l'équipe · **Comptes** : Comptes autorité), `/ad
   connexion — une session ouverte est fermée à la requête suivante —, déclarations
   retirées de Parcourir et des rapprochements (la vérification d'un numéro continue de
   signaler ses objets perdus). **Réactiver** : tout redevient visible, le citoyen est prévenu.
+- **Mon compte** (admin) : email de connexion (mot de passe actuel exigé) et mot de passe ;
+  mêmes blocs que « Gérer mon compte » des autres espaces (composants `x-account.*`).
 - **Comptes autorité** : créer (nom du service, code `police-ouagadougou` unique, ville,
   email, mot de passe confirmé) ; **modifier** le nom, le code et la ville (le service ne le
   peut pas) ; supprimer avec ses signalements, sauf pendant une restitution. Le compte se connecte par email et arrive dans l'espace autorité.

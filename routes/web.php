@@ -155,6 +155,10 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
     Route::post('utilisateurs/{user}/suspendre', [AdminUserController::class, 'suspend'])->name('users.suspend');
     Route::post('utilisateurs/{user}/reactiver', [AdminUserController::class, 'reactivate'])->name('users.reactivate');
 
+    // Mon compte : email et mot de passe (même traitement que les autres espaces)
+    Route::view('compte', 'admin.account')->name('account');
+    Route::patch('compte/email', [AccountController::class, 'updateEmail'])->name('account.email');
+
     Route::get('autorites', [AdminAuthorityController::class, 'index'])->name('authorities');
     Route::post('autorites', [AdminAuthorityController::class, 'store'])->name('authorities.store');
     Route::patch('autorites/{user}', [AdminAuthorityController::class, 'update'])->name('authorities.update');

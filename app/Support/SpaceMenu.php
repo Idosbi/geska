@@ -79,6 +79,9 @@ final class SpaceMenu
                     ['key' => 'users', 'label' => 'Utilisateurs', 'icon' => 'users', 'route' => 'admin.users'],
                     ['key' => 'authorities', 'label' => 'Comptes autorité', 'icon' => 'shield-check', 'route' => 'admin.authorities', 'count' => 'authorities'],
                 ]],
+                ['title' => null, 'items' => [
+                    ['key' => 'account', 'label' => 'Mon compte', 'icon' => 'user-cog', 'route' => 'admin.account'],
+                ]],
             ],
             default => [],
         };
