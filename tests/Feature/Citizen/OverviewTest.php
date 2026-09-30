@@ -30,7 +30,7 @@ test('la sidebar affiche les entrées du menu en blocs, Vue d\'ensemble active',
     $menu = substr($html, strpos($html, '<nav'), strpos($html, '</nav>') - strpos($html, '<nav'));
 
     preg_match_all('/data-menu="([a-z]+)"/', $menu, $keys);
-    expect($keys[1])->toBe(['overview', 'lost', 'mine', 'found', 'returned', 'messages', 'help', 'settings', 'testimonial'])
+    expect($keys[1])->toBe(['overview', 'lost', 'mine', 'found', 'returned', 'inbox', 'help', 'settings', 'testimonial'])
         ->and($menu)->toContain('Mes objets')
         ->and($menu)->toContain('Objets trouvés')
         ->and($menu)->not->toContain('Historique');
@@ -49,7 +49,7 @@ test('toutes les entrées du menu mènent à une page', function (string $url, s
     ['/citoyen/objets-trouves', 'found'],
     ['/citoyen/c-est-a-moi', 'mine'],
     ['/citoyen/objets-restitues', 'returned'],
-    ['/citoyen/messages', 'messages'],
+    ['/citoyen/boite-de-reception', 'inbox'],
     ['/citoyen/aide', 'help'],
     ['/citoyen/parametres', 'settings'],
     ['/citoyen/mon-avis', 'testimonial'],

@@ -8,6 +8,7 @@ use App\Http\Controllers\Admin\TestimonialController as AdminTestimonialControll
 use App\Http\Controllers\Citizen\ProfileController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\Public\BrowseController;
+use App\Http\Controllers\Public\ConsultController;
 use App\Http\Controllers\Public\HomeController;
 use App\Http\Controllers\Public\PageController;
 use App\Http\Controllers\Public\VerifyController;
@@ -15,7 +16,7 @@ use App\Http\Controllers\Space\AccountController;
 use App\Http\Controllers\Space\BrowseController as SpaceBrowseController;
 use App\Http\Controllers\Space\DeclarationController;
 use App\Http\Controllers\Space\DeclareController;
-use App\Http\Controllers\Space\MessageController;
+use App\Http\Controllers\Space\InboxController;
 use App\Http\Controllers\Space\OverviewController;
 use App\Http\Controllers\Space\RestitutionController;
 use App\Http\Controllers\Space\SupportController;
@@ -29,6 +30,8 @@ Route::get('/verifier', VerifyController::class)->middleware('throttle:20,1')->n
 Route::get('/parcourir', [BrowseController::class, 'index'])->name('browse');
 // 5 messages par 10 minutes : "Contacter" ne doit pas servir à spammer les déclarants
 Route::post('/parcourir/{declaration}/contacter', [BrowseController::class, 'contact'])->middleware('throttle:5,10')->name('browse.contact');
+// Fiche d'un objet après vérification de son numéro (citoyen connecté, section 8)
+Route::get('/objets/{declaration}/fiche', [ConsultController::class, 'show'])->middleware('auth')->name('consult');
 Route::get('/faq', [PageController::class, 'faq'])->name('faq');
 Route::get('/a-propos', [PageController::class, 'about'])->name('about');
 Route::get('/contact', [PageController::class, 'contact'])->name('contact');
@@ -71,9 +74,10 @@ $sharedSpaceRoutes = function () {
     Route::get('declarer', [DeclareController::class, 'create'])->name('declare');
     Route::post('declarer', [DeclareController::class, 'store'])->name('declare.store');
 
-    // Messages reçus
-    Route::get('messages', [MessageController::class, 'index'])->name('messages');
-    Route::post('messages/{message}/lu', [MessageController::class, 'markRead'])->name('messages.read');
+    // Boîte de réception : notifications + messages reçus via "Contacter"
+    Route::get('boite-de-reception', [InboxController::class, 'index'])->name('inbox');
+    Route::post('messages/{message}/lu', [InboxController::class, 'markMessageRead'])->name('messages.read');
+    Route::get('messages', fn () => redirect(space_route('inbox', ['onglet' => 'messages']), 301)); // anciens liens
 
     // Paramètres : page d'accueil des rubriques, puis "Gérer mon compte"
     Route::view('parametres', 'space.settings')->name('settings');

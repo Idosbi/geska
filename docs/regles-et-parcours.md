@@ -15,7 +15,7 @@ une règle, on le met à jour d'abord.
 |---|---|
 | Espace public (visiteurs) | Admin complet (statistiques, gestion globale des déclarations) |
 | Espace citoyen complet | Envoi réel des notifications WhatsApp |
-| Espace autorité (construit à partir de l'espace citoyen, section 15) | « Objet consulté après vérification » (section 8) |
+| Espace autorité (construit à partir de l'espace citoyen, section 15) | |
 | Mini-admin : suppressions de compte, avis, messages à l'équipe, comptes autorité | |
 
 **Principe de conception** : l'espace autorité est « l'espace citoyen avec des options en
@@ -214,9 +214,16 @@ Le compteur « Objets perdus » ne compte que les pertes en cours.
 | Aucune déclaration | ⚫ « Objet inconnu » | « Pièce inconnue » |
 
 - Un signalement perdu/volé l'emporte toujours sur une fiche C'est à moi.
-- Après une vérification positive, un utilisateur connecté peut consulter la fiche de
-  l'objet (le propriétaire est notifié « Votre objet a été consulté », au plus une fois
-  par 24 h par consultant).
+- Après une vérification positive, un **citoyen connecté** peut consulter la **fiche de
+  l'objet** (`/objets/{id}/fiche`) : titre, catégorie, statut, lieu, date, photo, **nom du
+  déclarant** (jamais son téléphone ni son email), et « Contacter » (message relayé, même
+  pour une fiche C'est à moi). La fiche n'est accessible qu'après avoir vérifié le numéro
+  exact (mémorisé en session, par compte) : on ne l'ouvre pas en devinant l'adresse.
+- Le déclarant est notifié « Votre objet a été consulté » **sans savoir qui** a consulté,
+  au plus une fois par 24 h par consultant (table `declaration_consultations`).
+- Pas de fiche ni de notification pour sa propre fiche C'est à moi, ni pour une autorité
+  (elle voit déjà la déclaration et le déclarant dans sa vérification ; ne pas alerter
+  pendant une enquête). Un visiteur est invité à se connecter.
 
 ---
 
@@ -242,13 +249,15 @@ Le compteur « Objets perdus » ne compte que les pertes en cours.
 | Événement | Destinataire | Lien |
 |---|---|---|
 | Correspondance trouvée | propriétaire de la perte | la page détails de sa perte |
-| Message reçu (« Contacter ») | déclarant | Messages |
-| Objet consulté après vérification (**pas encore développé**) | propriétaire de la déclaration | la page détails |
+| Message reçu (« Contacter ») | déclarant | Boîte de réception, onglet Messages |
+| Objet consulté après vérification (anonyme, 1 fois / 24 h / consultant) | déclarant | la page détails |
 | Restitution lancée | trouveur | la page détails de l'objet trouvé |
 | Restitution terminée | les deux parties | propriétaire : C'est à moi, ou le formulaire « Enregistrer dans C'est à moi » (pièce d'identité : Objets perdus) ; trouveur : Objets restitués |
 
 - La **cloche** du tableau de bord reçoit toujours tout (badge non lus, « Tout marquer
-  lu »), et la Vue d'ensemble affiche les 5 dernières.
+  lu », « Tout voir dans la boîte de réception ») ; cliquer une notification ouvre l'objet.
+  La Vue d'ensemble affiche les 5 dernières. La liste complète est dans la **Boîte de
+  réception** (section 12), avec les messages reçus.
 - Hors site, par le **canal choisi** dans Gérer mon compte : email ou WhatsApp.
   WhatsApp n'est choisissable que si le numéro est déclaré WhatsApp ; en v1 le choix est
   enregistré mais l'envoi WhatsApp réel viendra plus tard (Laravel Notifications, canal à
@@ -290,7 +299,7 @@ Le compteur « Objets perdus » ne compte que les pertes en cours.
 ### Menu (sidebar)
 
 Vue d'ensemble · **Mes objets** (Objets perdus, C'est à moi) · **Objets trouvés** (Objets
-trouvés, Objets restitués) · Messages · Aide et support · Paramètres · Mon avis. En bas : avatar + nom, lien « Voir mon profil », Déconnexion
+trouvés, Objets restitués) · Boîte de réception · Aide et support · Paramètres · Mon avis. En bas : avatar + nom, lien « Voir mon profil », Déconnexion
 (pas de « Retour au site » ; le logo mène à l'accueil). Pages sans entrée de menu : Mon
 profil, Modifier mon profil, Nouvelle déclaration, rubriques de Paramètres.
 
@@ -301,7 +310,7 @@ profil, Modifier mon profil, Nouvelle déclaration, rubriques de Paramètres.
 | Vue d'ensemble | carte profil (photo, nom, membre depuis — pas d'email), vérification rapide d'un numéro, 4 compteurs cliquables, « Nouvelle déclaration », 5 dernières notifications |
 | Objets perdus / C'est à moi / Objets trouvés / Objets restitués | **cartes, 3 par ligne** (2 tablette, 1 mobile) : photo ou icône de catégorie + badge de statut, titre, catégorie (« Pièce d'identité — CNIB »), lieu et date, numéro en gras, état de restitution. **Toute la carte mène à la page détails de l'objet** (`/citoyen/objets/{id}`) : détails, actions permises en bas des détails (confirmer la remise, Je l'ai retrouvé, Je l'ai perdu, supprimer), liens fiche ↔ perte, restitution en cours et coordonnées, correspondances, historique daté ; sur mobile, liens et restitution passent avant correspondances et historique |
 | Objets restitués | les objets que j'ai trouvés **et** rendus (jamais mes propres pertes restituées) |
-| Messages | messages reçus via « Contacter », marquer lu, répondre par email |
+| Boîte de réception | onglets Tout / Notifications / Messages, compteurs de non-lus ; **toutes** les notifications (cliquer ouvre l'objet et la marque lue) et les messages reçus via « Contacter » (lus sur place, réponse par email, marquer lu) ; une notification « Nouveau message » n'y apparaît pas en double du message ; « Tout marquer comme lu » |
 | Nouvelle déclaration | depuis une liste : type fixé ; depuis la Vue d'ensemble : choix J'ai perdu / J'ai trouvé / C'est à moi puis formulaire (le choix reste modifiable) ; formulaire adapté à la catégorie (téléphone / ordinateur : numéro juste après la catégorie, puis **marque** (liste de suggestions, saisie libre) et **modèle** — facultatif pour un objet trouvé ; le titre affiché est « marque modèle » ; pièce d'identité : type + numéro, pas de marque/description/photo ; libellé du lieu « où vous l'avez égarée » / « où le propriétaire peut la récupérer ») ; date du jour par défaut, jamais future ; Annuler ; retour à la liste avec « Déclaration enregistrée » |
 | Paramètres | carte Gérer mon compte ; « Supprimer mon compte » à part, en rouge |
 | Aide et support (entrée du menu) | questions fréquentes + formulaire de contact de l'équipe (nom et email pré-remplis) |
@@ -361,7 +370,7 @@ fois pour `/citoyen` (`citizen.*`) et `/autorite` (`authority.*`) ; les liens pa
 du destinataire).
 
 - **Menu** : Vue d'ensemble · Parcourir · **Signalements** (Perdus / volés, Saisis / trouvés,
-  Objets restitués) · Messages · Aide et support · Paramètres. En bas : logo + nom du service,
+  Objets restitués) · Boîte de réception · Aide et support · Paramètres. En bas : logo + nom du service,
   « Compte officiel ». Pas de page profil.
 - **Déclarations** : toujours « Officiel » avec le nom du service ; libellés « Objet perdu /
   volé » et « Objet saisi / trouvé » ; **jamais « C'est à moi »** (formulaire et serveur),

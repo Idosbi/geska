@@ -65,7 +65,10 @@
 
     {{-- Notifications récentes --}}
     <section class="bg-white rounded-2xl shadow-lg py-4">
-        <h2 class="text-lg font-bold text-gray-800 px-6 mb-2">Notifications récentes</h2>
+        <div class="flex items-center justify-between px-6 mb-2">
+            <h2 class="text-lg font-bold text-gray-800">Notifications récentes</h2>
+            <a href="{{ space_route('inbox') }}" class="text-sm text-brand-600 hover:underline">Tout voir</a>
+        </div>
         @forelse ($recentNotifications as $notification)
             <x-notification-item :notification="$notification" compact />
         @empty

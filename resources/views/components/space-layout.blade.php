@@ -142,6 +142,11 @@
                                     <p class="text-sm">Aucune notification</p>
                                 </div>
                             @endforelse
+                            @unless ($user->isAdmin())
+                                <a href="{{ space_route('inbox') }}" class="block text-center text-sm font-medium text-brand-600 hover:bg-gray-50 py-3 border-t border-gray-100 sticky bottom-0 bg-white">
+                                    Tout voir dans la boîte de réception
+                                </a>
+                            @endunless
                         </div>
                     </div>
                 </header>

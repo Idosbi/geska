@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Space;
 use App\Enums\Category;
 use App\Http\Controllers\Controller;
 use App\Services\IdentifierVerification;
+use App\Services\ObjectConsultation;
 use App\Support\Identifier;
 use App\Support\SpaceMenu;
 use Illuminate\Http\Request;
@@ -17,7 +18,7 @@ use Illuminate\View\View;
  */
 class OverviewController extends Controller
 {
-    public function __invoke(Request $request, IdentifierVerification $verification): View
+    public function __invoke(Request $request, IdentifierVerification $verification, ObjectConsultation $consultation): View
     {
         $user = $request->user();
         $result = null;
@@ -35,6 +36,7 @@ class OverviewController extends Controller
             }
 
             $result = $verification->verify($category, $data['identifier'], $user);
+            $consultation->rememberVerified($user, $result); // fiche consultable (section 8)
         }
 
         return $this->view($user, $result);

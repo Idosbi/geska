@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Public;
 use App\Enums\Category;
 use App\Http\Controllers\Controller;
 use App\Services\IdentifierVerification;
+use App\Services\ObjectConsultation;
 use App\Support\Identifier;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -17,7 +18,7 @@ use Illuminate\View\View;
  */
 class VerifyController extends Controller
 {
-    public function __invoke(Request $request, IdentifierVerification $verification): View
+    public function __invoke(Request $request, IdentifierVerification $verification, ObjectConsultation $consultation): View
     {
         $result = null;
 
@@ -33,6 +34,7 @@ class VerifyController extends Controller
             }
 
             $result = $verification->verify($category, $data['identifier'], $request->user());
+            $consultation->rememberVerified($request->user(), $result); // fiche consultable (section 8)
         }
 
         return view('public.verify', ['result' => $result]);

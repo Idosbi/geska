@@ -156,7 +156,7 @@ describe('Contacter', function () {
             'sender_name' => 'Awa', 'sender_email' => 'awa@example.com', 'message' => 'Coque rouge, fond d\'écran plage.',
         ]);
 
-        $this->actingAs($this->owner)->get('/citoyen/messages')
+        $this->actingAs($this->owner)->get('/citoyen/boite-de-reception')
             ->assertSee('Awa')
             ->assertSee('Samsung trouvé')
             ->assertSee('mailto:awa@example.com', false);

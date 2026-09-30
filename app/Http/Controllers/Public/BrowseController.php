@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\ContactMessage;
 use App\Models\Declaration;
 use App\Notifications\ContactMessageReceived;
+use App\Services\ObjectConsultation;
 use App\Support\BrowseFilters;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -33,11 +34,17 @@ class BrowseController extends Controller
      * et relayé par email (Reply-To vers l'expéditeur). Limité en fréquence
      * (routes/web.php) contre le spam.
      */
-    public function contact(Request $request, Declaration $declaration): RedirectResponse
+    public function contact(Request $request, Declaration $declaration, ObjectConsultation $consultation): RedirectResponse
     {
-        abort_unless(Declaration::browsable()->whereKey($declaration->id)->exists(), 404);
-
         $user = $request->user();
+
+        // Objet visible dans Parcourir, ou fiche consultée après vérification de son numéro
+        abort_unless(
+            Declaration::browsable()->whereKey($declaration->id)->exists()
+                || ($user && $consultation->canConsult($user, $declaration)),
+            404,
+        );
+
         $data = $request->validateWithBag('contact', [
             // Connecté : nom et email du compte, jamais saisis
             'sender_name' => $user ? ['prohibited'] : ['required', 'string', 'max:150'],

@@ -39,7 +39,7 @@ final class SpaceMenu
                     ['key' => 'returned', 'label' => 'Objets restitués', 'icon' => 'handshake', 'route' => 'citizen.returned', 'count' => 'returned'],
                 ]],
                 ['title' => null, 'items' => [
-                    ['key' => 'messages', 'label' => 'Messages', 'icon' => 'inbox', 'route' => 'citizen.messages', 'count' => 'messages'],
+                    ['key' => 'inbox', 'label' => 'Boîte de réception', 'icon' => 'inbox', 'route' => 'citizen.inbox', 'count' => 'inbox'],
                     ['key' => 'help', 'label' => 'Aide et support', 'icon' => 'life-buoy', 'route' => 'citizen.help'],
                     ['key' => 'settings', 'label' => 'Paramètres', 'icon' => 'settings', 'route' => 'citizen.settings'],
                     ['key' => 'testimonial', 'label' => 'Mon avis', 'icon' => 'star', 'route' => 'citizen.testimonial'],
@@ -56,7 +56,7 @@ final class SpaceMenu
                     ['key' => 'returned', 'label' => 'Objets restitués', 'icon' => 'handshake', 'route' => 'authority.returned', 'count' => 'returned'],
                 ]],
                 ['title' => null, 'items' => [
-                    ['key' => 'messages', 'label' => 'Messages', 'icon' => 'inbox', 'route' => 'authority.messages', 'count' => 'messages'],
+                    ['key' => 'inbox', 'label' => 'Boîte de réception', 'icon' => 'inbox', 'route' => 'authority.inbox', 'count' => 'inbox'],
                     ['key' => 'help', 'label' => 'Aide et support', 'icon' => 'life-buoy', 'route' => 'authority.help'],
                     ['key' => 'settings', 'label' => 'Paramètres', 'icon' => 'settings', 'route' => 'authority.settings'],
                 ]],
@@ -86,9 +86,10 @@ final class SpaceMenu
 
     /**
      * Compteurs de la sidebar : les pertes en cours, les objets trouvés en
-     * attente de leur propriétaire, les objets restitués, les messages non lus.
+     * attente de leur propriétaire, les objets restitués, les éléments non lus
+     * de la boîte de réception (notifications + messages).
      *
-     * @return array{lost: int, mine: int, found: int, returned: int, messages: int}
+     * @return array{lost: int, mine: int, found: int, returned: int, inbox: int}
      */
     public static function counts(User $user): array
     {
@@ -103,7 +104,7 @@ final class SpaceMenu
             'mine' => $user->declarations()->ofType(DeclarationType::Mine)->count(),
             'found' => $found()->whereIn('status', [DeclarationStatus::Found, DeclarationStatus::InProgress])->count(),
             'returned' => $found()->where('status', DeclarationStatus::Returned)->count(),
-            'messages' => ContactMessage::receivedBy($user)->unread()->count(),
+            'inbox' => Inbox::unreadCount($user),
         ];
     }
 

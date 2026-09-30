@@ -28,7 +28,7 @@ test("menu de l'autorité : signalements, jamais C'est à moi ni avis", function
         ->getContent();
 
     preg_match_all('/data-menu="([a-z]+)"/', $html, $keys);
-    expect($keys[1])->toBe(['overview', 'browse', 'lost', 'found', 'returned', 'messages', 'help', 'settings'])
+    expect($keys[1])->toBe(['overview', 'browse', 'lost', 'found', 'returned', 'inbox', 'help', 'settings'])
         ->and($html)->toContain('Perdus / volés')
         ->and($html)->toContain('Saisis / trouvés')
         ->and($html)->not->toContain("C'est à moi");
@@ -45,7 +45,7 @@ test("chaque espace reste réservé à son rôle", function () {
 test('les pages communes existent aussi dans /autorite, avec les liens de cet espace', function (string $url) {
     $this->actingAs($this->authority)->get($url)->assertOk()->assertDontSee('/citoyen/', false);
 })->with(['/autorite', '/autorite/objets-perdus', '/autorite/objets-trouves', '/autorite/objets-restitues',
-    '/autorite/declarer', '/autorite/messages', '/autorite/aide', '/autorite/parametres']);
+    '/autorite/declarer', '/autorite/boite-de-reception', '/autorite/aide', '/autorite/parametres']);
 
 describe('signalements', function () {
     test('un objet saisi est officiel, et apparaît dans « Saisis / trouvés »', function () {

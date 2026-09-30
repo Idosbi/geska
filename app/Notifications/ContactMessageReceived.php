@@ -38,7 +38,7 @@ class ContactMessageReceived extends Notification
         return [
             'title' => 'Nouveau message au sujet de « '.$message->declaration->title.' »',
             'message' => $message->sender_name.' vous a écrit depuis GesKa.',
-            'link' => Space::route('messages', [], false, $notifiable),
+            'link' => Space::route('inbox', ['onglet' => 'messages'], false, $notifiable),
             'contact_message_id' => $message->id,
         ];
     }
@@ -53,7 +53,7 @@ class ContactMessageReceived extends Notification
             ->line($message->sender_name.' vous a écrit au sujet de votre déclaration « '.$message->declaration->title.' » :')
             ->line('« '.$message->message.' »')
             ->line('Répondez simplement à cet email : votre réponse lui parviendra directement.')
-            ->action('Voir mes messages', Space::route('messages', for: $notifiable))
+            ->action('Voir mes messages', Space::route('inbox', ['onglet' => 'messages'], for: $notifiable))
             ->salutation("L'équipe GesKa");
     }
 }

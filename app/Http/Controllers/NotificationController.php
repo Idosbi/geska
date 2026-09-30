@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\Inbox;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
@@ -21,9 +22,10 @@ class NotificationController extends Controller
         return redirect($notification->data['link'] ?? route('dashboard'));
     }
 
+    /** Notifications et messages reçus (boîte de réception) */
     public function markAllRead(Request $request): RedirectResponse
     {
-        $request->user()->unreadNotifications->markAsRead();
+        Inbox::markAllRead($request->user());
 
         return back();
     }

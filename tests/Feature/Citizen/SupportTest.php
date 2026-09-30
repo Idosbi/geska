@@ -72,7 +72,7 @@ describe('Aide et support', function () {
     test('un message à l\'équipe n\'apparaît pas dans mes Messages reçus', function () {
         $this->actingAs($this->citizen)->post('/citoyen/aide', ['message' => 'Question pour l\'équipe GesKa']);
 
-        $this->actingAs($this->citizen)->get('/citoyen/messages')->assertSee('Aucun message reçu pour le moment');
+        $this->actingAs($this->citizen)->get('/citoyen/boite-de-reception?onglet=messages')->assertSee('Aucun message reçu pour le moment');
     });
 });
 
