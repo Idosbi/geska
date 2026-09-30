@@ -45,5 +45,5 @@
         @endforelse
     </div>
 
-    <div class="mt-6">{{ $messages->links() }}</div>
+    <x-pagination :paginator="$messages" />
 </x-space-layout>

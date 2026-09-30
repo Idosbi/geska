@@ -16,7 +16,12 @@
             <x-verify-form :action="route('verify')" :error="$errors->first('identifier') ?: null" />
 
             @if ($result)
-                <x-verification-result :result="$result" class="mt-6" />
+                <x-verification-result :result="$result" class="mt-6">
+                    {{-- Autorité : la déclaration trouvée et son déclarant (section 9) --}}
+                    @if ($result->declaration && auth()->user()?->isAuthority())
+                        <x-verification-details :declaration="$result->declaration" />
+                    @endif
+                </x-verification-result>
             @endif
         </section>
 

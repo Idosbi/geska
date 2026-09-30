@@ -12,6 +12,7 @@ use App\Http\Controllers\Public\HomeController;
 use App\Http\Controllers\Public\PageController;
 use App\Http\Controllers\Public\VerifyController;
 use App\Http\Controllers\Space\AccountController;
+use App\Http\Controllers\Space\BrowseController as SpaceBrowseController;
 use App\Http\Controllers\Space\DeclarationController;
 use App\Http\Controllers\Space\DeclareController;
 use App\Http\Controllers\Space\MessageController;
@@ -108,9 +109,11 @@ Route::middleware(['auth', 'role:citizen'])->prefix('citoyen')->name('citizen.')
     Route::delete('supprimer-mon-compte', [SupportController::class, 'cancelDeletion'])->name('account-deletion.cancel');
 });
 
-// Espace autorité (police, gendarmerie) : routes communes + options propres (étapes suivantes)
+// Espace autorité (police, gendarmerie) : routes communes + Parcourir intégré
 Route::middleware(['auth', 'role:authority'])->prefix('autorite')->name('authority.')->group(function () use ($sharedSpaceRoutes) {
     $sharedSpaceRoutes();
+
+    Route::get('parcourir', [SpaceBrowseController::class, 'index'])->name('browse');
 });
 
 // Mini-admin (docs/regles-et-parcours.md, section 14)

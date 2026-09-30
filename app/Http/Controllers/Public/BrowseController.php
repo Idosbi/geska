@@ -2,16 +2,13 @@
 
 namespace App\Http\Controllers\Public;
 
-use App\Enums\Category;
-use App\Enums\DeclarationType;
 use App\Http\Controllers\Controller;
 use App\Models\ContactMessage;
 use App\Models\Declaration;
 use App\Notifications\ContactMessageReceived;
-use Illuminate\Database\Eloquent\Builder;
+use App\Support\BrowseFilters;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 /**
@@ -21,34 +18,12 @@ use Illuminate\View\View;
  */
 class BrowseController extends Controller
 {
-    public const PER_PAGE = 15;
-
     public function index(Request $request): View
     {
-        $filters = $request->validate([
-            'type' => ['nullable', Rule::in([DeclarationType::Lost->value, DeclarationType::Found->value])],
-            'category' => ['nullable', Rule::enum(Category::class)],
-            'city' => ['nullable', Rule::in(config('geska.cities'))],
-            'q' => ['nullable', 'string', 'max:100'],
-        ]);
-
-        $declarations = Declaration::query()
-            ->browsable()
-            ->when($filters['type'] ?? null, fn (Builder $q, string $type) => $q->where('type', $type))
-            ->when($filters['category'] ?? null, fn (Builder $q, string $category) => $q->where('category', $category))
-            ->when($filters['city'] ?? null, fn (Builder $q, string $city) => $q->where('city', $city))
-            ->when($filters['q'] ?? null, function (Builder $q, string $search) {
-                $like = '%'.addcslashes(trim($search), '%_\\').'%';
-                $q->where(fn (Builder $w) => $w->where('title', 'like', $like)
-                    ->orWhere('location', 'like', $like)
-                    ->orWhere('description', 'like', $like));
-            })
-            ->latest()
-            ->paginate(self::PER_PAGE)
-            ->withQueryString();
+        $filters = $request->validate(BrowseFilters::rules());
 
         return view('public.browse', [
-            'declarations' => $declarations,
+            'declarations' => BrowseFilters::query($filters)->paginate(BrowseFilters::PER_PAGE)->withQueryString(),
             'filters' => $filters,
         ]);
     }

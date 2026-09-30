@@ -3,12 +3,10 @@
     filtres type / catégorie / ville / recherche, 15 par page, bouton « Contacter ».
     Ni numéro, ni nom du déclarant. Une seule fenêtre de contact pour toute la page.
 --}}
-@use('App\Enums\Category')
 @use('App\Enums\DeclarationType')
 
 @php
     $user = auth()->user();
-    $selectClass = 'block w-full border-gray-300 rounded-xl shadow-sm focus:border-brand-500 focus:ring-brand-500 text-sm';
     $contactErrors = $errors->getBag('contact');
 
     // Envoi refusé : la fenêtre se rouvre sur le même objet
@@ -31,42 +29,7 @@
         </div>
 
         {{-- Filtres (GET : l'adresse de la page reste partageable) --}}
-        <form method="GET" action="{{ route('browse') }}" class="bg-white rounded-2xl shadow-lg p-4 mb-8 grid grid-cols-1 md:grid-cols-5 gap-3">
-            <div class="md:col-span-2 relative">
-                <label for="q" class="sr-only">Rechercher</label>
-                <x-lucide name="search" class="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                <input id="q" type="search" name="q" value="{{ $filters['q'] ?? '' }}" maxlength="100" placeholder="Rechercher : iPhone, Dell, marché..."
-                       class="{{ $selectClass }} pl-9">
-            </div>
-            <div>
-                <label for="type" class="sr-only">Type</label>
-                <select id="type" name="type" class="{{ $selectClass }}" onchange="this.form.submit()">
-                    <option value="">Perdus et trouvés</option>
-                    @foreach ([DeclarationType::Lost, DeclarationType::Found] as $type)
-                        <option value="{{ $type->value }}" @selected(($filters['type'] ?? null) === $type->value)>{{ $type->label() }}s</option>
-                    @endforeach
-                </select>
-            </div>
-            <div>
-                <label for="category" class="sr-only">Catégorie</label>
-                <select id="category" name="category" class="{{ $selectClass }}" onchange="this.form.submit()">
-                    <option value="">Toutes les catégories</option>
-                    @foreach (Category::cases() as $category)
-                        <option value="{{ $category->value }}" @selected(($filters['category'] ?? null) === $category->value)>{{ $category->label() }}</option>
-                    @endforeach
-                </select>
-            </div>
-            <div>
-                <label for="city" class="sr-only">Ville</label>
-                <select id="city" name="city" class="{{ $selectClass }}" onchange="this.form.submit()">
-                    <option value="">Toutes les villes</option>
-                    @foreach (config('geska.cities') as $city)
-                        <option value="{{ $city }}" @selected(($filters['city'] ?? null) === $city)>{{ $city }}</option>
-                    @endforeach
-                </select>
-            </div>
-            <noscript><button type="submit" class="px-4 py-2 rounded-xl bg-gray-800 text-white text-sm">Filtrer</button></noscript>
-        </form>
+        <x-browse-filters :action="route('browse')" :filters="$filters" class="mb-8" />
 
         <div class="flex items-center justify-between mb-4 text-sm text-gray-500">
             <p data-total="{{ $declarations->total() }}">
@@ -147,24 +110,7 @@
             @endforelse
         </div>
 
-        {{-- Pagination --}}
-        @if ($declarations->hasPages())
-            <nav class="flex items-center justify-between mt-8" aria-label="Pagination">
-                <p class="text-sm text-gray-500">Page {{ $declarations->currentPage() }} sur {{ $declarations->lastPage() }}</p>
-                <div class="flex items-center gap-2">
-                    @if ($declarations->onFirstPage())
-                        <span class="px-4 py-2 rounded-xl border border-gray-200 text-gray-300 text-sm inline-flex items-center gap-1"><x-lucide name="chevron-left" class="w-4 h-4" /> Précédent</span>
-                    @else
-                        <a href="{{ $declarations->previousPageUrl() }}" rel="prev" class="px-4 py-2 rounded-xl border border-gray-200 text-gray-700 text-sm hover:bg-gray-50 inline-flex items-center gap-1"><x-lucide name="chevron-left" class="w-4 h-4" /> Précédent</a>
-                    @endif
-                    @if ($declarations->hasMorePages())
-                        <a href="{{ $declarations->nextPageUrl() }}" rel="next" class="px-4 py-2 rounded-xl border border-gray-200 text-gray-700 text-sm hover:bg-gray-50 inline-flex items-center gap-1">Suivant <x-lucide name="chevron-right" class="w-4 h-4" /></a>
-                    @else
-                        <span class="px-4 py-2 rounded-xl border border-gray-200 text-gray-300 text-sm inline-flex items-center gap-1">Suivant <x-lucide name="chevron-right" class="w-4 h-4" /></span>
-                    @endif
-                </div>
-            </nav>
-        @endif
+        <x-pagination :paginator="$declarations" />
 
         {{-- ===================== Fenêtre « Contacter » (une seule pour la page) ===================== --}}
         <div x-show="open" x-transition.opacity style="display: none" @keydown.escape.window="open = false"

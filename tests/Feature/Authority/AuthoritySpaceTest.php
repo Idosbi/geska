@@ -28,7 +28,7 @@ test("menu de l'autorité : signalements, jamais C'est à moi ni avis", function
         ->getContent();
 
     preg_match_all('/data-menu="([a-z]+)"/', $html, $keys);
-    expect($keys[1])->toBe(['overview', 'lost', 'found', 'returned', 'messages', 'help', 'settings'])
+    expect($keys[1])->toBe(['overview', 'browse', 'lost', 'found', 'returned', 'messages', 'help', 'settings'])
         ->and($html)->toContain('Perdus / volés')
         ->and($html)->toContain('Saisis / trouvés')
         ->and($html)->not->toContain("C'est à moi");

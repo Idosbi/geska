@@ -63,5 +63,5 @@
         @endforelse
     </div>
 
-    <div class="mt-6">{{ $testimonials->links() }}</div>
+    <x-pagination :paginator="$testimonials" />
 </x-space-layout>
