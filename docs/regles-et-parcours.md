@@ -365,6 +365,12 @@ de compte, Avis, Messages à l'équipe · **Comptes** : Comptes autorité), `/ad
   inscrit dans l'historique (« Modifié par l'équipe GesKa (champs) ») et le déclarant est
   prévenu. **Supprimer** : motif obligatoire transmis au déclarant ; impossible pendant
   une restitution en cours.
+- **Restitutions bloquées** : restitutions en attente depuis **14 jours ou plus**
+  (`geska.restitution_stale_days`), onglet « Toutes en cours » pour les autres. L'admin
+  peut **clôturer** (même fin qu'après deux confirmations : objets restitués, retour dans
+  C'est à moi) ou **annuler** (la perte repart en recherche, l'objet trouvé redevient
+  disponible, la restitution est retirée). Motif obligatoire, inscrit dans l'historique
+  des deux objets et transmis aux deux parties. Compteur dans le menu et « À traiter ».
 - **Suppressions de compte** : demandes en attente, les plus anciennes d'abord. **Valider**
   (compte, déclarations et photos supprimés, email de confirmation) — impossible si un
   blocage est apparu depuis la demande (restitution en cours, objet trouvé non rendu).

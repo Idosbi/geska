@@ -91,6 +91,8 @@ final class Inbox
             'ObjectConsulted' => 'eye',
             'ContactMessageReceived' => 'mail',
             'AccountDeletionRefused' => 'user-x',
+            'DeclarationModerated' => 'shield-alert',
+            'RestitutionModerated' => 'gavel',
             default => 'bell',
         };
     }

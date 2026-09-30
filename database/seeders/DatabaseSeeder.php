@@ -3,9 +3,12 @@
 namespace Database\Seeders;
 
 use App\Enums\DeclarationEventType;
+use App\Enums\DeclarationStatus;
 use App\Enums\IdDocumentType;
+use App\Enums\RestitutionStatus;
 use App\Models\ContactMessage;
 use App\Models\Declaration;
+use App\Models\Restitution;
 use App\Models\Testimonial;
 use App\Models\User;
 use Illuminate\Database\Seeder;
@@ -102,6 +105,18 @@ class DatabaseSeeder extends Seeder
         Declaration::all()->each(fn (Declaration $d) => $d->recordEvent(DeclarationEventType::Declared, $d->user, $d->placeData()));
 
         Testimonial::factory()->count(3)->create();
+
+        // Restitution bloquée depuis 20 jours (le trouveur n'a jamais confirmé) : à traiter par l'admin
+        $staleLoss = Declaration::factory()->lost()->phone()->create(['status' => DeclarationStatus::InProgress, 'identifier' => '359876543210987']);
+        $staleFound = Declaration::factory()->found()->phone()->create(['status' => DeclarationStatus::InProgress, 'identifier' => '359876543210987']);
+        (new Restitution)->forceFill([
+            'lost_declaration_id' => $staleLoss->id,
+            'found_declaration_id' => $staleFound->id,
+            'initiated_by' => $staleLoss->user_id,
+            'status' => RestitutionStatus::Pending,
+            'lost_confirmed_at' => now()->subDays(19),
+            'created_at' => now()->subDays(20),
+        ])->save();
 
         // Mini-admin (admin@geska.test) : une demande de suppression et un message à l'équipe
         User::factory()->create([

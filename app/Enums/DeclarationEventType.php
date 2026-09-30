@@ -16,6 +16,8 @@ enum DeclarationEventType: string
     case RestitutionConfirmed = 'restitution_confirmed'; // une des deux parties a confirmé la remise
     case RestitutionCompleted = 'restitution_completed';
     case EditedByAdmin = 'edited_by_admin';              // corrigé par l'équipe GesKa (mini-admin)
+    case RestitutionCancelled = 'restitution_cancelled'; // restitution bloquée annulée par l'équipe
+    case RestitutionClosedByAdmin = 'restitution_closed_by_admin'; // restitution bloquée clôturée par l'équipe
 
     public function icon(): string
     {
@@ -29,6 +31,8 @@ enum DeclarationEventType: string
             self::RestitutionConfirmed => 'check',
             self::RestitutionCompleted => 'party-popper',
             self::EditedByAdmin => 'pencil',
+            self::RestitutionCancelled => 'circle-x',
+            self::RestitutionClosedByAdmin => 'gavel',
         };
     }
 }

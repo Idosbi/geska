@@ -5,6 +5,7 @@
 --}}
 @php
     $cards = [
+        ['key' => 'restitutions', 'label' => 'Restitutions bloquées', 'hint' => 'sans confirmation depuis '.config('geska.restitution_stale_days').' jours', 'icon' => 'handshake', 'route' => 'admin.restitutions', 'box' => 'bg-orange-100', 'color' => 'text-orange-600'],
         ['key' => 'deletions', 'label' => 'Demandes de suppression', 'hint' => 'en attente de validation', 'icon' => 'user-x', 'route' => 'admin.deletions', 'box' => 'bg-red-100', 'color' => 'text-red-600'],
         ['key' => 'messages', 'label' => "Messages à l'équipe", 'hint' => 'non lus', 'icon' => 'inbox', 'route' => 'admin.messages', 'box' => 'bg-blue-100', 'color' => 'text-blue-600'],
         ['key' => 'testimonials', 'label' => 'Avis publiés', 'hint' => $hiddenTestimonials.' masqué'.($hiddenTestimonials > 1 ? 's' : ''), 'icon' => 'star', 'route' => 'admin.testimonials', 'box' => 'bg-amber-100', 'color' => 'text-amber-600'],
@@ -24,7 +25,7 @@
 <x-space-layout title="Vue d'ensemble" active="overview">
     {{-- ===================== À traiter ===================== --}}
     <h2 class="text-sm font-semibold text-gray-400 uppercase tracking-wide mb-3">À traiter</h2>
-    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-6 mb-10">
+    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-6 mb-10">
         @foreach ($cards as $card)
             <a href="{{ route($card['route']) }}" class="bg-white rounded-2xl shadow-lg p-6 hover:shadow-xl transition-shadow flex items-center gap-4">
                 <div class="w-14 h-14 rounded-xl flex items-center justify-center flex-shrink-0 {{ $card['box'] }}">

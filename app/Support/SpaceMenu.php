@@ -6,6 +6,7 @@ use App\Enums\DeclarationStatus;
 use App\Enums\DeclarationType;
 use App\Enums\Role;
 use App\Models\ContactMessage;
+use App\Models\Restitution;
 use App\Models\Testimonial;
 use App\Models\User;
 
@@ -67,6 +68,7 @@ final class SpaceMenu
                 ]],
                 ['title' => 'Objets', 'items' => [
                     ['key' => 'declarations', 'label' => 'Déclarations', 'icon' => 'files', 'route' => 'admin.declarations'],
+                    ['key' => 'restitutions', 'label' => 'Restitutions bloquées', 'icon' => 'handshake', 'route' => 'admin.restitutions', 'count' => 'restitutions'],
                 ]],
                 ['title' => 'Modération', 'items' => [
                     ['key' => 'deletions', 'label' => 'Suppressions de compte', 'icon' => 'user-x', 'route' => 'admin.deletions', 'count' => 'deletions'],
@@ -115,11 +117,12 @@ final class SpaceMenu
      * Compteurs du mini-admin : demandes de suppression en attente, avis
      * publiés, messages à l'équipe non lus, comptes autorité.
      *
-     * @return array{deletions: int, testimonials: int, messages: int, authorities: int}
+     * @return array{restitutions: int, deletions: int, testimonials: int, messages: int, authorities: int}
      */
     public static function adminCounts(): array
     {
         return [
+            'restitutions' => Restitution::stale()->count(),
             'deletions' => User::whereNotNull('deletion_requested_at')->count(),
             'testimonials' => Testimonial::published()->count(),
             'messages' => ContactMessage::forTeam()->unread()->count(),

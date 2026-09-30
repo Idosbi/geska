@@ -69,8 +69,16 @@ class DeclarationEvent extends Model
                 default => "L'autre partie a confirmé la remise",
             },
             DeclarationEventType::EditedByAdmin => "Modifié par l'équipe GesKa".(empty($this->data['fields']) ? '' : ' ('.implode(', ', $this->data['fields']).')'),
+            DeclarationEventType::RestitutionCancelled => "Restitution annulée par l'équipe GesKa".$this->reasonText(),
+            DeclarationEventType::RestitutionClosedByAdmin => "Restitution clôturée par l'équipe GesKa".$this->reasonText(),
             DeclarationEventType::RestitutionCompleted => 'Restitution terminée',
         };
+    }
+
+    /** " — motif : ..." pour une intervention de l'équipe */
+    private function reasonText(): string
+    {
+        return empty($this->data['reason']) ? '' : ' — motif : '.$this->data['reason'];
     }
 
     /** " — Grand Marché, Ouagadougou (le 12 septembre 2026)" pour une perte ou une découverte */

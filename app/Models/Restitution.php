@@ -29,6 +29,24 @@ class Restitution extends Model
         ];
     }
 
+    /**
+     * En attente depuis au moins `geska.restitution_stale_days` jours : l'admin
+     * peut l'annuler ou la clôturer (docs/regles-et-parcours.md, section 14).
+     *
+     * @param \Illuminate\Database\Eloquent\Builder<Restitution> $query
+     */
+    public function scopeStale(\Illuminate\Database\Eloquent\Builder $query): void
+    {
+        $query->where('status', RestitutionStatus::Pending)
+            ->where('created_at', '<=', now()->subDays(config('geska.restitution_stale_days')));
+    }
+
+    /** Jours écoulés depuis le lancement */
+    public function ageInDays(): int
+    {
+        return (int) $this->created_at->diffInDays(now());
+    }
+
     public function isCompleted(): bool
     {
         return $this->status === RestitutionStatus::Completed;

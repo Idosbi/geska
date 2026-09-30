@@ -5,6 +5,7 @@ use App\Http\Controllers\Admin\DeclarationController as AdminDeclarationControll
 use App\Http\Controllers\Admin\DeletionController as AdminDeletionController;
 use App\Http\Controllers\Admin\MessageController as AdminMessageController;
 use App\Http\Controllers\Admin\OverviewController as AdminOverviewController;
+use App\Http\Controllers\Admin\RestitutionController as AdminRestitutionController;
 use App\Http\Controllers\Admin\TestimonialController as AdminTestimonialController;
 use App\Http\Controllers\Citizen\ProfileController;
 use App\Http\Controllers\NotificationController;
@@ -132,6 +133,11 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
     Route::get('declarations/{declaration}/modifier', [AdminDeclarationController::class, 'edit'])->name('declarations.edit');
     Route::patch('declarations/{declaration}', [AdminDeclarationController::class, 'update'])->name('declarations.update');
     Route::delete('declarations/{declaration}', [AdminDeclarationController::class, 'destroy'])->name('declarations.destroy');
+
+    // Restitutions bloquées : annuler ou clôturer (motif)
+    Route::get('restitutions', [AdminRestitutionController::class, 'index'])->name('restitutions');
+    Route::post('restitutions/{restitution}/annuler', [AdminRestitutionController::class, 'cancel'])->name('restitutions.cancel');
+    Route::post('restitutions/{restitution}/cloturer', [AdminRestitutionController::class, 'close'])->name('restitutions.close');
 
     Route::get('suppressions', [AdminDeletionController::class, 'index'])->name('deletions');
     Route::post('suppressions/{user}/valider', [AdminDeletionController::class, 'approve'])->name('deletions.approve');

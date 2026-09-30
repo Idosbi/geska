@@ -11,6 +11,7 @@ use App\Models\Declaration;
 use App\Models\Restitution;
 use App\Models\User;
 use App\Notifications\RestitutionCompleted;
+use App\Notifications\RestitutionModerated;
 use App\Notifications\RestitutionStarted;
 use App\Support\Space;
 use Illuminate\Support\Facades\DB;
@@ -98,20 +99,7 @@ final class RestitutionService
             ($column === 'lost_confirmed_at' ? $lost : $found)->recordEvent(DeclarationEventType::RestitutionConfirmed, $user);
 
             if ($restitution->lost_confirmed_at && $restitution->found_confirmed_at) {
-                $restitution->status = RestitutionStatus::Completed;
-                $lost->forceFill(['status' => DeclarationStatus::Returned])->save();
-                $found->forceFill(['status' => DeclarationStatus::Returned])->save();
-                $lost->recordEvent(DeclarationEventType::RestitutionCompleted);
-                $found->recordEvent(DeclarationEventType::RestitutionCompleted);
-
-                // L'objet revient dans C'est à moi : fiche réactivée, ou créée si
-                // la perte a déjà une photo et un numéro (jamais pour une pièce)
-                if ($lost->mineDeclaration) {
-                    $lost->mineDeclaration->forceFill(['status' => DeclarationStatus::Owned])->save();
-                } elseif ($lost->user->isCitizen() && $lost->category !== Category::IdDocument && $lost->identifier && $lost->photo_path) {
-                    $record = $this->lossRecovery->createRecordFromLoss($lost, $lost->identifier);
-                    $record->recordEvent(DeclarationEventType::RegisteredAsMine, $lost->user);
-                }
+                $this->complete($restitution, $lost, $found);
                 $completedNow = true;
             }
 
@@ -122,16 +110,108 @@ final class RestitutionService
 
         if ($completedNow) {
             $lost = $restitution->lostDeclaration->fresh();
-            // Propriétaire : sa fiche C'est à moi ; sinon, lien vers le formulaire
-            // pré-rempli pour l'y enregistrer (photo ou numéro à compléter)
-            $lostLink = match (true) {
-                (bool) $lost->mine_declaration_id => Space::route('mine', [], false, $lost->user),
-                // Pièce d'identité, ou perte d'une autorité : jamais de fiche C'est à moi
-                $lost->category === Category::IdDocument || ! $lost->user->isCitizen() => Space::route('declarations.show', $lost, false, $lost->user),
-                default => Space::route('declare', ['type' => 'mine', 'from_lost' => $lost->id], false, $lost->user),
-            };
-            $lost->user->notify(new RestitutionCompleted($lost->title, $lostLink));
+            $lost->user->notify(new RestitutionCompleted($lost->title, $this->ownerLink($lost)));
             $restitution->foundDeclaration->user->notify(new RestitutionCompleted($restitution->foundDeclaration->title, Space::route('returned', [], false, $restitution->foundDeclaration->user)));
+        }
+
+        return $restitution;
+    }
+
+    /**
+     * Admin : restitution bloquée clôturée à la place de la partie absente. Même
+     * fin qu'après deux confirmations ; motif inscrit et transmis aux deux parties.
+     */
+    public function forceComplete(User $admin, Restitution $restitution, string $reason): Restitution
+    {
+        $restitution = DB::transaction(function () use ($admin, $restitution, $reason) {
+            $restitution = $this->lockPending($restitution);
+            $lost = $restitution->lostDeclaration;
+            $found = $restitution->foundDeclaration;
+
+            $lost->recordEvent(DeclarationEventType::RestitutionClosedByAdmin, $admin, ['reason' => $reason]);
+            $found->recordEvent(DeclarationEventType::RestitutionClosedByAdmin, $admin, ['reason' => $reason]);
+            $this->complete($restitution, $lost, $found);
+            $restitution->save();
+
+            return $restitution;
+        });
+
+        $lost = $restitution->lostDeclaration->fresh();
+        $found = $restitution->foundDeclaration;
+        $lost->user->notify(new RestitutionModerated('closed', $lost->title, $this->ownerLink($lost), $reason));
+        $found->user->notify(new RestitutionModerated('closed', $found->title, Space::route('returned', [], false, $found->user), $reason));
+
+        return $restitution;
+    }
+
+    /**
+     * Admin : restitution bloquée annulée. La perte repart en recherche, l'objet
+     * trouvé redevient disponible ; la restitution est retirée (l'historique des
+     * deux objets garde la trace et le motif).
+     */
+    public function cancel(User $admin, Restitution $restitution, string $reason): void
+    {
+        [$lost, $found] = DB::transaction(function () use ($admin, $restitution, $reason) {
+            $restitution = $this->lockPending($restitution);
+            $lost = $restitution->lostDeclaration;
+            $found = $restitution->foundDeclaration;
+
+            $lost->forceFill(['status' => DeclarationStatus::Searching])->save();
+            $found->forceFill(['status' => DeclarationStatus::Found])->save();
+            $lost->recordEvent(DeclarationEventType::RestitutionCancelled, $admin, ['reason' => $reason]);
+            $found->recordEvent(DeclarationEventType::RestitutionCancelled, $admin, ['reason' => $reason]);
+            $restitution->delete();
+
+            return [$lost, $found];
+        });
+
+        foreach ([$lost, $found] as $declaration) {
+            $declaration->user->notify(new RestitutionModerated('cancelled', $declaration->title,
+                Space::route('declarations.show', $declaration, false, $declaration->user), $reason));
+        }
+    }
+
+    /**
+     * Fin d'une restitution : déclarations "restituées", l'objet revient dans
+     * C'est à moi (fiche réactivée, ou créée si la perte a déjà une photo et un
+     * numéro ; jamais pour une pièce d'identité ni pour une autorité).
+     */
+    private function complete(Restitution $restitution, Declaration $lost, Declaration $found): void
+    {
+        $restitution->status = RestitutionStatus::Completed;
+        $lost->forceFill(['status' => DeclarationStatus::Returned])->save();
+        $found->forceFill(['status' => DeclarationStatus::Returned])->save();
+        $lost->recordEvent(DeclarationEventType::RestitutionCompleted);
+        $found->recordEvent(DeclarationEventType::RestitutionCompleted);
+
+        if ($lost->mineDeclaration) {
+            $lost->mineDeclaration->forceFill(['status' => DeclarationStatus::Owned])->save();
+        } elseif ($lost->user->isCitizen() && $lost->category !== Category::IdDocument && $lost->identifier && $lost->photo_path) {
+            $record = $this->lossRecovery->createRecordFromLoss($lost, $lost->identifier);
+            $record->recordEvent(DeclarationEventType::RegisteredAsMine, $lost->user);
+        }
+    }
+
+    /**
+     * Lien du propriétaire après la restitution : sa fiche C'est à moi ; sinon le
+     * formulaire pré-rempli pour l'y enregistrer ; pièce d'identité ou autorité :
+     * la page de la perte.
+     */
+    private function ownerLink(Declaration $lost): string
+    {
+        return match (true) {
+            (bool) $lost->mine_declaration_id => Space::route('mine', [], false, $lost->user),
+            $lost->category === Category::IdDocument || ! $lost->user->isCitizen() => Space::route('declarations.show', $lost, false, $lost->user),
+            default => Space::route('declare', ['type' => 'mine', 'from_lost' => $lost->id], false, $lost->user),
+        };
+    }
+
+    /** @throws ValidationException la restitution n'est plus en attente */
+    private function lockPending(Restitution $restitution): Restitution
+    {
+        $restitution = Restitution::lockForUpdate()->findOrFail($restitution->id);
+        if ($restitution->status !== RestitutionStatus::Pending) {
+            throw ValidationException::withMessages(['restitution' => "Cette restitution n'est plus en attente."]);
         }
 
         return $restitution;

@@ -20,6 +20,9 @@ return [
     // Photos (déclarations, avatars) : taille maximale en kilo-octets
     'photo_max_kb' => 2048,
 
+    // Restitution sans confirmation depuis ce nombre de jours : « bloquée » (mini-admin)
+    'restitution_stale_days' => 14,
+
     // Marques proposées dans le formulaire de déclaration (saisie libre possible)
     'brands' => [
         'phone' => ['Tecno', 'Infinix', 'Itel', 'Samsung', 'Apple', 'Xiaomi', 'Huawei', 'Oppo', 'Realme', 'Nokia'],
