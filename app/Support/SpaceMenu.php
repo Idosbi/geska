@@ -6,6 +6,7 @@ use App\Enums\DeclarationStatus;
 use App\Enums\DeclarationType;
 use App\Enums\Role;
 use App\Models\ContactMessage;
+use App\Models\Testimonial;
 use App\Models\User;
 
 /**
@@ -44,6 +45,19 @@ final class SpaceMenu
                     ['key' => 'testimonial', 'label' => 'Mon avis', 'icon' => 'star', 'route' => 'citizen.testimonial'],
                 ]],
             ],
+            Role::Admin => [
+                ['title' => null, 'items' => [
+                    ['key' => 'overview', 'label' => "Vue d'ensemble", 'icon' => 'layout-dashboard', 'route' => 'admin.home'],
+                ]],
+                ['title' => 'Modération', 'items' => [
+                    ['key' => 'deletions', 'label' => 'Suppressions de compte', 'icon' => 'user-x', 'route' => 'admin.deletions', 'count' => 'deletions'],
+                    ['key' => 'testimonials', 'label' => 'Avis', 'icon' => 'star', 'route' => 'admin.testimonials', 'count' => 'testimonials'],
+                    ['key' => 'messages', 'label' => "Messages à l'équipe", 'icon' => 'inbox', 'route' => 'admin.messages', 'count' => 'messages'],
+                ]],
+                ['title' => 'Comptes', 'items' => [
+                    ['key' => 'authorities', 'label' => 'Comptes autorité', 'icon' => 'shield-check', 'route' => 'admin.authorities', 'count' => 'authorities'],
+                ]],
+            ],
             default => [],
         };
     }
@@ -62,6 +76,10 @@ final class SpaceMenu
      */
     public static function counts(User $user): array
     {
+        if ($user->isAdmin()) {
+            return self::adminCounts();
+        }
+
         $found = fn () => $user->declarations()->ofType(DeclarationType::Found);
 
         return [
@@ -70,6 +88,22 @@ final class SpaceMenu
             'found' => $found()->whereIn('status', [DeclarationStatus::Found, DeclarationStatus::InProgress])->count(),
             'returned' => $found()->where('status', DeclarationStatus::Returned)->count(),
             'messages' => ContactMessage::receivedBy($user)->unread()->count(),
+        ];
+    }
+
+    /**
+     * Compteurs du mini-admin : demandes de suppression en attente, avis
+     * publiés, messages à l'équipe non lus, comptes autorité.
+     *
+     * @return array{deletions: int, testimonials: int, messages: int, authorities: int}
+     */
+    public static function adminCounts(): array
+    {
+        return [
+            'deletions' => User::whereNotNull('deletion_requested_at')->count(),
+            'testimonials' => Testimonial::published()->count(),
+            'messages' => ContactMessage::forTeam()->unread()->count(),
+            'authorities' => User::where('role', Role::Authority)->count(),
         ];
     }
 }

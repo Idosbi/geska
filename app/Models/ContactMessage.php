@@ -46,6 +46,16 @@ class ContactMessage extends Model
         $query->whereHas('declaration', fn (Builder $q) => $q->where('user_id', $user->id));
     }
 
+    /**
+     * Messages à l'équipe GesKa (page Contact, Aide et support) : sans déclaration.
+     *
+     * @param Builder<ContactMessage> $query
+     */
+    public function scopeForTeam(Builder $query): void
+    {
+        $query->whereNull('declaration_id');
+    }
+
     /** @param Builder<ContactMessage> $query */
     public function scopeUnread(Builder $query): void
     {

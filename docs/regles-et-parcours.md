@@ -336,9 +336,19 @@ hero sombre, opaque au défilement.
 
 ## 14. Mini-admin (v1)
 
-- Valider ou refuser les demandes de suppression de compte.
-- Masquer / republier les avis.
-- Créer et supprimer les comptes autorité (nom du service, code, email, mot de passe).
+Même layout que l'espace citoyen (sidebar : Vue d'ensemble · **Modération** : Suppressions
+de compte, Avis, Messages à l'équipe · **Comptes** : Comptes autorité), `/admin/...`.
+
+- **Suppressions de compte** : demandes en attente, les plus anciennes d'abord. **Valider**
+  (compte, déclarations et photos supprimés, email de confirmation) — impossible si un
+  blocage est apparu depuis la demande (restitution en cours, objet trouvé non rendu).
+  **Refuser** avec un motif (10 caractères min.), transmis au citoyen ; la demande est annulée.
+- **Avis** : tous / publiés / masqués ; masquer ou republier (confirmation).
+- **Messages à l'équipe** (Contact, Aide et support ; jamais les « Contacter ») : répondre
+  par email, marquer lu.
+- **Comptes autorité** : créer (nom du service, code `police-ouagadougou` unique, ville,
+  email, mot de passe confirmé) ; supprimer avec ses signalements, sauf pendant une
+  restitution. Le compte se connecte par email et arrive dans l'espace autorité.
 
 ## 15. Espace autorité (après la v1)
 

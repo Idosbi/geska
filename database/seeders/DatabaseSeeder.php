@@ -94,5 +94,18 @@ class DatabaseSeeder extends Seeder
         Declaration::all()->each(fn (Declaration $d) => $d->recordEvent(DeclarationEventType::Declared, $d->user, $d->placeData()));
 
         Testimonial::factory()->count(3)->create();
+
+        // Mini-admin (admin@geska.test) : une demande de suppression et un message à l'équipe
+        User::factory()->create([
+            'first_name' => 'Salif', 'last_name' => 'Kaboré', 'city' => 'Bobo-Dioulasso',
+            'email' => 'salif.kabore@example.com', 'deletion_requested_at' => now()->subDays(2),
+        ]);
+        ContactMessage::factory()->create([
+            'declaration_id' => null,
+            'sender_name' => 'Mariam Zongo',
+            'sender_email' => 'mariam.zongo@example.com',
+            'subject' => 'Partenariat avec un marché',
+            'message' => "Bonjour, je gère un point de collecte d'objets trouvés au marché de Rood Woko. Comment pouvons-nous travailler avec GesKa ?",
+        ]);
     }
 }

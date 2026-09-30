@@ -1,5 +1,10 @@
 <?php
 
+use App\Http\Controllers\Admin\AuthorityController as AdminAuthorityController;
+use App\Http\Controllers\Admin\DeletionController as AdminDeletionController;
+use App\Http\Controllers\Admin\MessageController as AdminMessageController;
+use App\Http\Controllers\Admin\OverviewController as AdminOverviewController;
+use App\Http\Controllers\Admin\TestimonialController as AdminTestimonialController;
 use App\Http\Controllers\Citizen\AccountController;
 use App\Http\Controllers\Citizen\DeclarationController;
 use App\Http\Controllers\Citizen\DeclareController;
@@ -94,8 +99,23 @@ Route::middleware(['auth', 'role:authority'])->prefix('autorite')->name('authori
     Route::view('/', 'spaces.placeholder', ['space' => 'Espace autorité'])->name('home');
 });
 
+// Mini-admin (docs/regles-et-parcours.md, section 14)
 Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->group(function () {
-    Route::view('/', 'spaces.placeholder', ['space' => 'Administration'])->name('home');
+    Route::get('/', AdminOverviewController::class)->name('home');
+
+    Route::get('suppressions', [AdminDeletionController::class, 'index'])->name('deletions');
+    Route::post('suppressions/{user}/valider', [AdminDeletionController::class, 'approve'])->name('deletions.approve');
+    Route::post('suppressions/{user}/refuser', [AdminDeletionController::class, 'refuse'])->name('deletions.refuse');
+
+    Route::get('avis', [AdminTestimonialController::class, 'index'])->name('testimonials');
+    Route::patch('avis/{testimonial}', [AdminTestimonialController::class, 'update'])->name('testimonials.update');
+
+    Route::get('messages', [AdminMessageController::class, 'index'])->name('messages');
+    Route::post('messages/{message}/lu', [AdminMessageController::class, 'markRead'])->name('messages.read');
+
+    Route::get('autorites', [AdminAuthorityController::class, 'index'])->name('authorities');
+    Route::post('autorites', [AdminAuthorityController::class, 'store'])->name('authorities.store');
+    Route::delete('autorites/{user}', [AdminAuthorityController::class, 'destroy'])->name('authorities.destroy');
 });
 
 require __DIR__.'/auth.php';
