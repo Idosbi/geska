@@ -48,6 +48,11 @@
                 {{ $d->identifierLabel() }} : <span class="font-mono font-semibold text-gray-700">{{ $d->identifier }}</span>
             </p>
         @endif
+        @if ($d->type === \App\Enums\DeclarationType::Mine && $d->status === \App\Enums\DeclarationStatus::Lost)
+            <a href="{{ route('citizen.lost') }}" class="mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-red-600 hover:underline">
+                <x-lucide name="search" class="w-3.5 h-3.5" /> Voir la déclaration de perte
+            </a>
+        @endif
     </div>
 
     <div class="px-5 py-3 border-t border-gray-100 flex items-center gap-2">
@@ -56,6 +61,13 @@
         </button>
 
         <div class="ml-auto flex items-center gap-1">
+            {{-- Fiche C'est à moi active : déclarer l'objet perdu, formulaire pré-rempli --}}
+            @if ($d->type === \App\Enums\DeclarationType::Mine && $d->status === \App\Enums\DeclarationStatus::Owned)
+                <a href="{{ route('citizen.declare', ['type' => 'lost', 'from_mine' => $d->id, 'from' => 'mine']) }}"
+                   class="p-2 rounded-lg text-gray-400 hover:bg-red-100 hover:text-red-600 transition-colors" title="Je l'ai perdu">
+                    <x-lucide name="search-x" class="w-5 h-5" />
+                </a>
+            @endif
             @can('delete', $d)
                 <form method="POST" action="{{ route('citizen.declarations.destroy', $d) }}" x-data
                       @submit.prevent="$store.confirm.submit($el, {

@@ -2,6 +2,7 @@
 
 use App\Enums\DeclarationType;
 use App\Http\Controllers\Citizen\DeclarationController;
+use App\Http\Controllers\Citizen\DeclareController;
 use App\Http\Controllers\Citizen\OverviewController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\ProfileController;
@@ -33,6 +34,11 @@ Route::middleware(['auth', 'role:citizen'])->prefix('citoyen')->name('citizen.')
     Route::get('c-est-a-moi', [DeclarationController::class, 'index'])->defaults('type', DeclarationType::Mine->value)->name('mine');
     Route::delete('declarations/{declaration}', [DeclarationController::class, 'destroy'])->name('declarations.destroy');
 
+    // Nouvelle déclaration
+    Route::get('declarer', [DeclareController::class, 'create'])->name('declare');
+    Route::post('declarer', [DeclareController::class, 'store'])->name('declare.store');
+    Route::get('declarer/fiche-a-moi', [DeclareController::class, 'lookupMine'])->name('declare.lookup-mine');
+
     // Pages construites aux étapes suivantes : "bientôt disponible" en attendant,
     // pour que le menu soit déjà entièrement navigable
     foreach ([
@@ -44,7 +50,6 @@ Route::middleware(['auth', 'role:citizen'])->prefix('citoyen')->name('citizen.')
     ] as $key => [$uri, $title]) {
         Route::view($uri, 'citizen.coming-soon', ['active' => $key, 'title' => $title])->name($key);
     }
-    Route::view('declarer', 'citizen.coming-soon', ['active' => null, 'title' => 'Nouvelle déclaration'])->name('declare');
 });
 
 Route::middleware(['auth', 'role:authority'])->prefix('autorite')->name('authority.')->group(function () {

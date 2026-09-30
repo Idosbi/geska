@@ -1,0 +1,92 @@
+<?php
+
+namespace App\Services;
+
+use App\Enums\Category;
+use App\Enums\DeclarationStatus;
+use App\Enums\DeclarationType;
+use App\Enums\IdDocumentType;
+use App\Models\Declaration;
+use App\Models\User;
+use App\Support\Identifier;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Enregistre une déclaration validée (App\Http\Requests\StoreDeclarationRequest)
+ * puis lance le rapprochement (docs/regles-et-parcours.md, sections 4 à 6).
+ *
+ * Tout ce qui ne vient pas du formulaire est déduit ici : auteur, statut
+ * initial, signalement officiel, lien vers la fiche "C'est à moi".
+ */
+final class CreateDeclaration
+{
+    public function __construct(private readonly MatchFinder $matchFinder)
+    {
+    }
+
+    /**
+     * @param array<string, mixed> $data champs validés
+     */
+    public function handle(User $user, array $data, ?UploadedFile $photo = null, ?Declaration $fromMine = null): Declaration
+    {
+        $declaration = DB::transaction(function () use ($user, $data, $photo, $fromMine) {
+            $type = DeclarationType::from($data['type']);
+            $category = $fromMine?->category ?? Category::from($data['category']);
+            $documentType = isset($data['id_document_type']) ? IdDocumentType::from($data['id_document_type']) : null;
+
+            $declaration = new Declaration([
+                'type' => $type,
+                'category' => $category,
+                'id_document_type' => $documentType,
+                // Pièce d'identité : pas de nom d'objet, le titre est le type de pièce
+                'title' => $documentType?->label() ?? $data['title'],
+                'identifier' => $fromMine?->identifier ?? ($data['identifier'] ?? null),
+                'description' => $data['description'] ?? null,
+                'city' => $data['city'] ?? null,
+                'location' => $data['location'] ?? null,
+                'event_date' => $data['event_date'] ?? null,
+            ]);
+            $declaration->user()->associate($user);
+            $declaration->status = $type->initialStatus();
+            $declaration->is_official = $user->isAuthority();
+
+            // Photo : celle envoyée, sinon (perte depuis une fiche) la photo de la fiche
+            $declaration->photo_path = $photo?->store('declarations', 'public') ?? $fromMine?->photo_path;
+
+            // Perte d'un objet enregistré dans "C'est à moi" : lien explicite vers
+            // la fiche (bouton "Je l'ai perdu", ou simplement le même numéro)
+            if ($type === DeclarationType::Lost) {
+                $mine = $fromMine ?? $this->ownedRecord($user, $category, $declaration->identifier);
+                $declaration->mineDeclaration()->associate($mine);
+            }
+
+            $declaration->save();
+
+            // La fiche passe "Perdu" tant que la perte est en cours (section 5)
+            if ($declaration->mineDeclaration) {
+                $declaration->mineDeclaration->forceFill(['status' => DeclarationStatus::Lost])->save();
+            }
+
+            return $declaration;
+        });
+
+        $this->matchFinder->findAndNotify($declaration);
+
+        return $declaration;
+    }
+
+    private function ownedRecord(User $user, Category $category, ?string $identifier): ?Declaration
+    {
+        if (! $identifier) {
+            return null;
+        }
+
+        return $user->declarations()
+            ->ofType(DeclarationType::Mine)
+            ->where('status', DeclarationStatus::Owned)
+            ->where('category', $category)
+            ->where('identifier', Identifier::normalize($category, $identifier))
+            ->first();
+    }
+}

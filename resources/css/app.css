@@ -1,3 +1,8 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* Éléments Alpine masqués tant qu'Alpine n'a pas démarré (évite un flash à l'affichage) */
+[x-cloak] {
+    display: none !important;
+}
