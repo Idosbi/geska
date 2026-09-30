@@ -13,9 +13,10 @@ une règle, on le met à jour d'abord.
 
 | Inclus en v1 | Plus tard |
 |---|---|
-| Espace public (visiteurs) | Espace autorité (construit à partir de l'espace citoyen) |
-| Espace citoyen complet | Admin complet (statistiques, gestion globale des déclarations) |
-| Mini-admin : validation des suppressions de compte, modération des avis, création des comptes autorité | Envoi réel des notifications WhatsApp |
+| Espace public (visiteurs) | Admin complet (statistiques, gestion globale des déclarations) |
+| Espace citoyen complet | Envoi réel des notifications WhatsApp |
+| Espace autorité (construit à partir de l'espace citoyen, section 15) | « Objet consulté après vérification » (section 8) |
+| Mini-admin : suppressions de compte, avis, messages à l'équipe, comptes autorité | |
 
 **Principe de conception** : l'espace autorité est « l'espace citoyen avec des options en
 plus ». Tout ce qui est commun (déclarations, statuts, rapprochement, restitution, cartes,
@@ -30,7 +31,7 @@ des Policies, des Form Requests et la configuration du menu, pas par du code dup
 |---|---|---|
 | Visiteur | — | Pages publiques |
 | Citoyen | Inscription libre | `/citoyen/...` |
-| Autorité (police, gendarmerie) | **Uniquement par l'admin** (personne ne doit pouvoir usurper un statut officiel) | `/autorite/...` (plus tard) |
+| Autorité (police, gendarmerie) | **Uniquement par l'admin** (personne ne doit pouvoir usurper un statut officiel) | `/autorite/...` |
 | Admin | En base / commande artisan | `/admin/...` |
 
 - Un seul formulaire de connexion pour tous les rôles : l'identifiant saisi (email, ou
@@ -161,7 +162,7 @@ C'est à moi (owned) ──[« Je l'ai perdu »]──► Objets perdus (searchi
 7. **Historique de l'objet** : chaque changement (déclaré, correspondance, restitution
    lancée / confirmée / terminée, retrouvé, remis à perdu, enregistré dans C'est à moi)
    est inscrit avec sa date. Une fiche et toutes ses pertes partagent le même historique,
-   affiché dans la fenêtre de l'objet.
+   affiché sur la page détails de l'objet.
 
 Le compteur « Objets perdus » ne compte que les pertes en cours.
 
@@ -240,10 +241,10 @@ Le compteur « Objets perdus » ne compte que les pertes en cours.
 
 | Événement | Destinataire | Lien |
 |---|---|---|
-| Correspondance trouvée | propriétaire de la perte | la correspondance |
+| Correspondance trouvée | propriétaire de la perte | la page détails de sa perte |
 | Message reçu (« Contacter ») | déclarant | Messages |
-| Objet consulté après vérification | propriétaire de la déclaration | la liste du type |
-| Restitution lancée | trouveur | Objets trouvés |
+| Objet consulté après vérification (**pas encore développé**) | propriétaire de la déclaration | la page détails |
+| Restitution lancée | trouveur | la page détails de l'objet trouvé |
 | Restitution terminée | les deux parties | propriétaire : C'est à moi, ou le formulaire « Enregistrer dans C'est à moi » (pièce d'identité : Objets perdus) ; trouveur : Objets restitués |
 
 - La **cloche** du tableau de bord reçoit toujours tout (badge non lus, « Tout marquer
@@ -260,7 +261,8 @@ Le compteur « Objets perdus » ne compte que les pertes en cours.
 
 - **Inscription** : nom, prénom, ville, téléphone (+ case « sur WhatsApp »), email, mot de
   passe (8 caractères minimum). Email et téléphone uniques.
-- **Connexion** : email ou numéro + mot de passe. Anti-brute-force : 5 échecs → blocage
+- **Connexion** : email ou numéro + mot de passe (le numéro ne connecte qu'un citoyen ; une
+  autorité se connecte par email, son téléphone n'est qu'un contact du service). Anti-brute-force : 5 échecs → blocage
   30 s (clé IP + identifiant). Message d'erreur identique que le compte existe ou non.
 - **Mot de passe oublié** : code à 6 chiffres envoyé par email, valable 15 minutes.
 - **Mon profil** (depuis « Voir mon profil » en bas de la sidebar) : carte avec photo,
@@ -297,7 +299,7 @@ profil, Modifier mon profil, Nouvelle déclaration, rubriques de Paramètres.
 | Page | Contenu |
 |---|---|
 | Vue d'ensemble | carte profil (photo, nom, membre depuis — pas d'email), vérification rapide d'un numéro, 4 compteurs cliquables, « Nouvelle déclaration », 5 dernières notifications |
-| Objets perdus / C'est à moi / Objets trouvés / Objets restitués | **cartes, 3 par ligne** (2 tablette, 1 mobile) : photo ou icône de catégorie + badge de statut, titre, catégorie (« Pièce d'identité — CNIB »), lieu et date, numéro en gras, état de restitution. **Toute la carte ouvre la fenêtre de l'objet** : détails, actions permises (confirmer la remise, Je l'ai retrouvé, Je l'ai perdu, correspondances, coordonnées, supprimer), historique daté |
+| Objets perdus / C'est à moi / Objets trouvés / Objets restitués | **cartes, 3 par ligne** (2 tablette, 1 mobile) : photo ou icône de catégorie + badge de statut, titre, catégorie (« Pièce d'identité — CNIB »), lieu et date, numéro en gras, état de restitution. **Toute la carte mène à la page détails de l'objet** (`/citoyen/objets/{id}`) : détails, actions permises en bas des détails (confirmer la remise, Je l'ai retrouvé, Je l'ai perdu, supprimer), liens fiche ↔ perte, restitution en cours et coordonnées, correspondances, historique daté ; sur mobile, liens et restitution passent avant correspondances et historique |
 | Objets restitués | les objets que j'ai trouvés **et** rendus (jamais mes propres pertes restituées) |
 | Messages | messages reçus via « Contacter », marquer lu, répondre par email |
 | Nouvelle déclaration | depuis une liste : type fixé ; depuis la Vue d'ensemble : choix J'ai perdu / J'ai trouvé / C'est à moi puis formulaire (le choix reste modifiable) ; formulaire adapté à la catégorie (téléphone / ordinateur : numéro juste après la catégorie, puis **marque** (liste de suggestions, saisie libre) et **modèle** — facultatif pour un objet trouvé ; le titre affiché est « marque modèle » ; pièce d'identité : type + numéro, pas de marque/description/photo ; libellé du lieu « où vous l'avez égarée » / « où le propriétaire peut la récupérer ») ; date du jour par défaut, jamais future ; Annuler ; retour à la liste avec « Déclaration enregistrée » |
@@ -329,7 +331,7 @@ profil, Modifier mon profil, Nouvelle déclaration, rubriques de Paramètres.
 | Contact `/contact` | message à l'équipe (nom, email, sujet, message ; connecté : compte), lu par l'admin ; 5 messages / 10 min |
 
 Navbar : liens en pilule, « Se connecter » ou « Mon espace », « Déclarer » (visiteur → connexion,
-citoyen → son formulaire, jamais pour une autorité ou l'admin) ; transparente sur les pages à
+citoyen ou autorité → le formulaire de son espace, jamais pour l'admin) ; transparente sur les pages à
 hero sombre, opaque au défilement.
 
 ---
@@ -347,15 +349,36 @@ de compte, Avis, Messages à l'équipe · **Comptes** : Comptes autorité), `/ad
 - **Messages à l'équipe** (Contact, Aide et support ; jamais les « Contacter ») : répondre
   par email, marquer lu.
 - **Comptes autorité** : créer (nom du service, code `police-ouagadougou` unique, ville,
-  email, mot de passe confirmé) ; supprimer avec ses signalements, sauf pendant une
-  restitution. Le compte se connecte par email et arrive dans l'espace autorité.
+  email, mot de passe confirmé) ; **modifier** le nom, le code et la ville (le service ne le
+  peut pas) ; supprimer avec ses signalements, sauf pendant une restitution. Le compte se connecte par email et arrive dans l'espace autorité.
 
-## 15. Espace autorité (après la v1)
+## 15. Espace autorité
 
-Mêmes pages et composants que le citoyen, avec en plus : « Parcourir » intégré à son
-espace, déclarations marquées « signalement officiel », libellés « Objet perdu / volé »
-et « Objet saisi / trouvé », visibilité des numéros. Pas de « C'est à moi », pas d'avis.
-Logo du service à la place de la photo de profil.
+« L'espace citoyen avec des options en plus » : mêmes contrôleurs (`app/Http/Controllers/Space`),
+vues (`resources/views/space`) et composants. Les routes communes sont déclarées une seule
+fois pour `/citoyen` (`citizen.*`) et `/autorite` (`authority.*`) ; les liens passent par
+`space_route()` / `App\Support\Space`, y compris dans les notifications (lien vers l'espace
+du destinataire).
+
+- **Menu** : Vue d'ensemble · Parcourir · **Signalements** (Perdus / volés, Saisis / trouvés,
+  Objets restitués) · Messages · Aide et support · Paramètres. En bas : logo + nom du service,
+  « Compte officiel ». Pas de page profil.
+- **Déclarations** : toujours « Officiel » avec le nom du service ; libellés « Objet perdu /
+  volé » et « Objet saisi / trouvé » ; **jamais « C'est à moi »** (formulaire et serveur),
+  jamais de fiche créée par « Je l'ai retrouvé » ou une restitution ; pas de « Je l'ai perdu ».
+- **Restitution** : même circuit à double validation qu'entre citoyens ; chacun confirme
+  depuis son espace ; le téléphone du service est communiqué à l'autre partie.
+- **Parcourir intégré** (`/autorite/parcourir`) : mêmes objets et filtres que le public, avec
+  le **numéro**, la **recherche par numéro** (jamais en public) et les **coordonnées du
+  déclarant** (nom, téléphone, email) à la place de « Contacter ». Ses propres signalements
+  mènent à leur page détails.
+- **Vérification** (vue d'ensemble, ou `/verifier` connecté) : en plus du résultat, la
+  déclaration trouvée (type, statut, lieu, date) et son déclarant.
+- **Paramètres › Gérer mon compte** : bloc « Mon service » (logo modifiable ; nom, code et
+  ville **en lecture seule**, modifiables par l'admin uniquement car ils garantissent
+  l'identité officielle), téléphone du service (facultatif, jamais identifiant de connexion),
+  email (mot de passe exigé), mot de passe, canal de notification. Pas de suppression de
+  compte : c'est l'admin qui supprime un compte autorité.
 
 ---
 

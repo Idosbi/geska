@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Auth;
 
+use App\Enums\Role;
 use App\Support\Phone;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -80,8 +81,10 @@ class LoginRequest extends FormRequest
 
     /**
      * Colonne recherchée : email s'il contient "@", sinon téléphone normalisé.
+     * Le téléphone ne connecte qu'un citoyen : celui d'une autorité est un numéro
+     * de contact du service, pas un identifiant (elle se connecte par email).
      *
-     * @return array{email: string}|array{phone: string}
+     * @return array{email: string}|array{phone: string, role: string}
      */
     private function credentialField(): array
     {
@@ -89,7 +92,7 @@ class LoginRequest extends FormRequest
 
         return str_contains($login, '@')
             ? ['email' => Str::lower($login)]
-            : ['phone' => (string) Phone::normalize($login)];
+            : ['phone' => (string) Phone::normalize($login), 'role' => Role::Citizen->value];
     }
 
     public function throttleKey(): string

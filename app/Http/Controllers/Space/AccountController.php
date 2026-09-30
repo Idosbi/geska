@@ -8,14 +8,16 @@ use App\Models\User;
 use App\Support\Phone;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 /**
- * Gérer mon compte (rubrique de Paramètres, docs/regles-et-parcours.md, section 11).
- * Quatre blocs indépendants, chacun avec ses propres erreurs (sac d'erreurs
- * nommé) : email (mot de passe exigé), téléphone, canal de notification.
+ * Gérer mon compte (rubrique de Paramètres, docs/regles-et-parcours.md, sections 11 et 15).
+ * Blocs indépendants, chacun avec ses propres erreurs (sac d'erreurs nommé) :
+ * email (mot de passe exigé), téléphone, canal de notification ; pour une
+ * autorité, en plus : logo et identité du service (en lecture seule).
  * Le mot de passe passe par Auth\PasswordController (route password.update).
  */
 class AccountController extends Controller
@@ -23,6 +25,27 @@ class AccountController extends Controller
     public function show(Request $request): View
     {
         return view('space.account', ['user' => $request->user()]);
+    }
+
+    /**
+     * Logo du service (autorité) : remplace l'ancien, supprimé du disque. Le nom
+     * et le code du service ne sont modifiables que par l'admin (section 15).
+     */
+    public function updateLogo(Request $request): RedirectResponse
+    {
+        $request->validateWithBag('updateLogo', [
+            'logo' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:'.config('geska.photo_max_kb')],
+        ]);
+
+        $user = $request->user();
+        $previous = $user->avatar_path;
+        $user->forceFill(['avatar_path' => $request->file('logo')->store('avatars', 'public')])->save();
+
+        if ($previous) {
+            Storage::disk('public')->delete($previous);
+        }
+
+        return back()->with('status', 'Logo du service mis à jour.');
     }
 
     /** L'email sert à se connecter : le mot de passe actuel est exigé */
@@ -48,11 +71,12 @@ class AccountController extends Controller
         $user = $request->user();
         $request->merge(['phone' => Phone::normalize($request->input('phone'))]);
         $data = $request->validateWithBag('updatePhone', [
-            'phone' => ['required', 'string', 'max:30', Rule::unique(User::class)->ignore($user->id)],
+            // Citoyen : sert à se connecter, obligatoire. Autorité : simple contact du service, facultatif
+            'phone' => [$user->isCitizen() ? 'required' : 'nullable', 'string', 'max:30', Rule::unique(User::class)->ignore($user->id)],
             'phone_is_whatsapp' => ['boolean'],
         ]);
 
-        $isWhatsapp = (bool) ($data['phone_is_whatsapp'] ?? false);
+        $isWhatsapp = $data['phone'] && ($data['phone_is_whatsapp'] ?? false);
         $channelSwitched = ! $isWhatsapp && $user->notify_channel === NotifyChannel::Whatsapp;
 
         $user->update([

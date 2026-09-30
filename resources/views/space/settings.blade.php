@@ -1,8 +1,11 @@
 {{-- Paramètres : une carte par rubrique (docs/regles-et-parcours.md, section 12) --}}
 @php
     $sections = [
-        ['title' => 'Gérer mon compte', 'icon' => 'user-cog', 'route' => 'account',
-         'text' => 'Adresse email, numéro de téléphone, mot de passe et moyen de recevoir vos notifications.'],
+        auth()->user()->isAuthority()
+            ? ['title' => 'Gérer mon compte', 'icon' => 'user-cog', 'route' => 'account',
+               'text' => 'Logo et identité du service, téléphone du service, email, mot de passe et notifications.']
+            : ['title' => 'Gérer mon compte', 'icon' => 'user-cog', 'route' => 'account',
+               'text' => 'Adresse email, numéro de téléphone, mot de passe et moyen de recevoir vos notifications.'],
     ];
 @endphp
 

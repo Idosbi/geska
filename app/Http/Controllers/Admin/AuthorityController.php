@@ -56,6 +56,27 @@ class AuthorityController extends Controller
         return back()->with('status', "Compte « {$authority->authority_name} » créé. Transmettez l'email et le mot de passe au service concerné.");
     }
 
+    /**
+     * Identité officielle du service (nom, code, ville) : modifiable par l'admin
+     * uniquement, jamais par le service lui-même (section 15).
+     */
+    public function update(Request $request, User $user): RedirectResponse
+    {
+        abort_unless($user->isAuthority(), 404);
+
+        $data = $request->validateWithBag('authorityEdit', [
+            'authority_name' => ['required', 'string', 'max:150'],
+            'authority_code' => ['required', 'string', 'max:60', 'regex:/^[a-z0-9]+(-[a-z0-9]+)*$/', Rule::unique('users', 'authority_code')->ignore($user->id)],
+            'city' => ['required', Rule::in(config('geska.cities'))],
+        ], [
+            'authority_code.regex' => 'Le code ne contient que des minuscules, des chiffres et des tirets (ex. police-ouagadougou).',
+        ]);
+
+        $user->forceFill($data)->save();
+
+        return back()->with('status', "Compte « {$user->authority_name} » mis à jour.");
+    }
+
     /** Supprime le compte et ses signalements officiels ; refusé pendant une restitution */
     public function destroy(User $user): RedirectResponse
     {

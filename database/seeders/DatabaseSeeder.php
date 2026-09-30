@@ -38,6 +38,7 @@ class DatabaseSeeder extends Seeder
             'city' => 'Ouagadougou',
             'authority_name' => 'Police Nationale — Ouagadougou',
             'authority_code' => 'police-ouagadougou',
+            'phone' => '+22625306060', // téléphone du service (contact, pas de connexion)
         ]);
         User::factory()->authority()->create([
             'email' => 'gendarmerie.bobo@geska.test',

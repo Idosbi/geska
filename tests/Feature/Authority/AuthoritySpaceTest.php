@@ -144,3 +144,16 @@ test('pas de « Supprimer mon compte » dans les Paramètres de l\'autorité', f
         ->assertOk()
         ->assertDontSee('Supprimer mon compte');
 });
+
+test('la page détails emploie les libellés de l\'autorité', function () {
+    $seized = Declaration::factory()->found()->phone()->for($this->authority)->create(['is_official' => true]);
+
+    $this->actingAs($this->authority)->get(route('authority.declarations.show', $seized))
+        ->assertSee('Objet saisi / trouvé')
+        ->assertSee('Saisi ou trouvé le');
+
+    $found = Declaration::factory()->found()->phone()->create();
+    $this->actingAs($found->user)->get(route('citizen.declarations.show', $found))
+        ->assertSee('Objet trouvé')
+        ->assertSee('Trouvé le');
+});

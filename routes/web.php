@@ -114,6 +114,7 @@ Route::middleware(['auth', 'role:authority'])->prefix('autorite')->name('authori
     $sharedSpaceRoutes();
 
     Route::get('parcourir', [SpaceBrowseController::class, 'index'])->name('browse');
+    Route::post('compte/logo', [AccountController::class, 'updateLogo'])->name('account.logo');
 });
 
 // Mini-admin (docs/regles-et-parcours.md, section 14)
@@ -132,6 +133,7 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
 
     Route::get('autorites', [AdminAuthorityController::class, 'index'])->name('authorities');
     Route::post('autorites', [AdminAuthorityController::class, 'store'])->name('authorities.store');
+    Route::patch('autorites/{user}', [AdminAuthorityController::class, 'update'])->name('authorities.update');
     Route::delete('autorites/{user}', [AdminAuthorityController::class, 'destroy'])->name('authorities.destroy');
 });
 

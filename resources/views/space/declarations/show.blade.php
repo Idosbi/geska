@@ -7,6 +7,7 @@
 @use('App\Enums\Category')
 @use('App\Enums\DeclarationStatus')
 @use('App\Enums\DeclarationType')
+@use('App\Support\Space')
 
 @php
     $d = $declaration;
@@ -67,7 +68,7 @@
                             <div class="min-w-0">
                                 <h2 class="text-2xl font-bold text-gray-800">{{ $d->title }}</h2>
                                 <p class="text-sm text-gray-400 mt-1 flex items-center gap-1">
-                                    <x-lucide :name="$d->category->icon()" class="w-4 h-4" /> {{ $d->categoryLabel() }}
+                                    <x-lucide :name="$d->category->icon()" class="w-4 h-4" /> {{ Space::typeLabel($d->type) }} · {{ $d->categoryLabel() }}
                                 </p>
                             </div>
                             <div class="flex flex-col items-end gap-2 flex-shrink-0">
@@ -101,7 +102,10 @@
                             @endif
                             @if ($date)
                                 <div class="flex justify-between gap-4 py-2.5">
-                                    <dt class="text-gray-500">{{ $d->type === DeclarationType::Found ? 'Trouvé le' : 'Perdu le' }}</dt>
+                                    <dt class="text-gray-500">{{ match (true) {
+                                        $d->type === DeclarationType::Found => $viewer->isAuthority() ? 'Saisi ou trouvé le' : 'Trouvé le',
+                                        default => $viewer->isAuthority() ? 'Perdu ou volé le' : 'Perdu le',
+                                    } }}</dt>
                                     <dd class="font-medium text-gray-800 text-right">{{ $date }}</dd>
                                 </div>
                             @endif
