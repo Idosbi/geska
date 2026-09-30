@@ -1,0 +1,133 @@
+<?php
+
+use App\Enums\DeclarationStatus;
+use App\Enums\IdDocumentType;
+use App\Models\Declaration;
+use App\Models\User;
+use Illuminate\Support\Facades\Storage;
+
+/*
+| Listes, détail et suppression : docs/regles-et-parcours.md, sections 4, 5 et 12.
+*/
+
+beforeEach(function () {
+    $this->citizen = User::factory()->create();
+});
+
+function setStatus(Declaration $declaration, DeclarationStatus $status): Declaration
+{
+    $declaration->forceFill(['status' => $status])->save();
+
+    return $declaration;
+}
+
+test('chaque liste ne montre que mes déclarations de ce type', function (string $url, string $type) {
+    $mine = Declaration::factory()->{$type}()->for($this->citizen)->create(['title' => 'Le mien']);
+    Declaration::factory()->{$type}()->create(['title' => "Celui d'un autre"]);
+    $otherType = $type === 'lost' ? 'found' : 'lost';
+    Declaration::factory()->{$otherType}()->for($this->citizen)->create(['title' => 'Autre type']);
+
+    $this->actingAs($this->citizen)->get($url)->assertOk()
+        ->assertSee('Le mien')
+        ->assertDontSee("Celui d'un autre")
+        ->assertDontSee('Autre type')
+        ->assertSee('data-declaration="'.$mine->id.'"', false);
+})->with([
+    ['/citoyen/objets-perdus', 'lost'],
+    ['/citoyen/objets-trouves', 'found'],
+    ['/citoyen/c-est-a-moi', 'mine'],
+]);
+
+test('Objets perdus : une perte retrouvée ou restituée quitte la liste', function () {
+    Declaration::factory()->lost()->for($this->citizen)->create(['title' => 'Toujours recherché']);
+    setStatus(Declaration::factory()->lost()->for($this->citizen)->create(['title' => 'Retrouvé par moi']), DeclarationStatus::Found);
+    setStatus(Declaration::factory()->lost()->for($this->citizen)->create(['title' => 'Déjà restitué']), DeclarationStatus::Returned);
+    setStatus(Declaration::factory()->lost()->for($this->citizen)->create(['title' => 'En restitution']), DeclarationStatus::InProgress);
+
+    $this->actingAs($this->citizen)->get('/citoyen/objets-perdus')
+        ->assertSee('Toujours recherché')
+        ->assertSee('En restitution')
+        ->assertDontSee('Retrouvé par moi')
+        ->assertDontSee('Déjà restitué');
+});
+
+test('la carte affiche le badge, la catégorie et le numéro', function () {
+    Declaration::factory()->lost()->idDocument(IdDocumentType::Cnib)->for($this->citizen)->create(['identifier' => 'B123456789']);
+
+    $this->actingAs($this->citizen)->get('/citoyen/objets-perdus')
+        ->assertSee('Recherché')
+        ->assertSee("Pièce d'identité — CNIB")
+        ->assertSee('N° CNIB')
+        ->assertSee('B123456789');
+});
+
+test('liste vide : message et lien pour déclarer', function () {
+    $this->actingAs($this->citizen)->get('/citoyen/c-est-a-moi')
+        ->assertSee('Aucun objet enregistré comme vôtre')
+        ->assertSee('Faire une déclaration');
+});
+
+test('le détail de l\'objet montre la description (preuve de possession pour une fiche)', function () {
+    Declaration::factory()->mine()->for($this->citizen)->create(['description' => 'Facture Orange du 12 mai']);
+
+    $this->actingAs($this->citizen)->get('/citoyen/c-est-a-moi')
+        ->assertSee('Preuve de possession')
+        ->assertSee('Facture Orange du 12 mai')
+        ->assertSee('Agrandir');
+});
+
+describe('suppression', function () {
+    test('je peux supprimer ma déclaration', function () {
+        $declaration = Declaration::factory()->lost()->for($this->citizen)->create();
+
+        $this->actingAs($this->citizen)->from('/citoyen/objets-perdus')
+            ->delete(route('citizen.declarations.destroy', $declaration))
+            ->assertRedirect('/citoyen/objets-perdus')
+            ->assertSessionHas('status', 'Déclaration supprimée.');
+
+        expect($declaration->fresh())->toBeNull();
+    });
+
+    test("je ne peux pas supprimer la déclaration de quelqu'un d'autre", function () {
+        $declaration = Declaration::factory()->lost()->create();
+
+        $this->actingAs($this->citizen)->delete(route('citizen.declarations.destroy', $declaration))->assertForbidden();
+
+        expect($declaration->fresh())->not->toBeNull();
+    });
+
+    test('impossible pendant ou après une restitution', function (DeclarationStatus $status) {
+        $declaration = setStatus(Declaration::factory()->lost()->for($this->citizen)->create(), $status);
+
+        $this->actingAs($this->citizen)->delete(route('citizen.declarations.destroy', $declaration))->assertForbidden();
+    })->with([DeclarationStatus::InProgress, DeclarationStatus::Returned]);
+
+    test("impossible pour une fiche C'est à moi dont l'objet est déclaré perdu", function () {
+        $mine = setStatus(Declaration::factory()->mine()->for($this->citizen)->create(), DeclarationStatus::Lost);
+
+        $this->actingAs($this->citizen)->delete(route('citizen.declarations.destroy', $mine))->assertForbidden();
+    });
+
+    test('le bouton supprimer n\'apparaît que si la suppression est permise', function () {
+        Declaration::factory()->lost()->for($this->citizen)->create();
+        setStatus(Declaration::factory()->lost()->for($this->citizen)->create(), DeclarationStatus::InProgress);
+
+        $html = $this->actingAs($this->citizen)->get('/citoyen/objets-perdus')->getContent();
+
+        expect(substr_count($html, 'title="Supprimer"'))->toBe(1)
+            ->and($html)->toContain('Supprimer cette déclaration ?');
+    });
+
+    test("la photo n'est effacée du disque que si plus aucune déclaration ne l'utilise", function () {
+        Storage::fake('public');
+        Storage::disk('public')->put('declarations/partagee.jpg', 'photo');
+        $mine = Declaration::factory()->mine()->for($this->citizen)->create(['photo_path' => 'declarations/partagee.jpg']);
+        $loss = Declaration::factory()->lost()->for($this->citizen)->create(['photo_path' => 'declarations/partagee.jpg']);
+
+        $this->actingAs($this->citizen)->delete(route('citizen.declarations.destroy', $loss));
+        Storage::disk('public')->assertExists('declarations/partagee.jpg');
+
+        $this->actingAs($this->citizen)->delete(route('citizen.declarations.destroy', $mine));
+        Storage::disk('public')->assertMissing('declarations/partagee.jpg');
+    });
+});

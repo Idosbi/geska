@@ -28,6 +28,17 @@ enum DeclarationStatus: string
         };
     }
 
+    /** Classes Tailwind du badge de statut (écrites en entier pour que Tailwind les génère) */
+    public function badgeClasses(): string
+    {
+        return match ($this) {
+            self::Searching, self::Lost => 'bg-red-100 text-red-700',
+            self::Found, self::Returned => 'bg-green-100 text-green-700',
+            self::InProgress => 'bg-amber-100 text-amber-700',
+            self::Owned => 'bg-blue-100 text-blue-700',
+        };
+    }
+
     /** Plus aucune modification ni suppression par l'auteur (restitution) */
     public function isLocked(): bool
     {

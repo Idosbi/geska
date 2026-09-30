@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * Objet perdu, objet trouvé ou fiche "C'est à moi"
@@ -79,12 +80,45 @@ class Declaration extends Model
                     : Identifier::normalize($declaration->category, $raw);
             }
         });
+
+        // Photo supprimée du disque seulement si plus aucune déclaration ne
+        // l'utilise (une perte déclarée depuis "C'est à moi" reprend la photo de la fiche)
+        static::deleted(function (Declaration $declaration) {
+            if ($declaration->photo_path && ! static::where('photo_path', $declaration->photo_path)->exists()) {
+                Storage::disk('public')->delete($declaration->photo_path);
+            }
+        });
     }
 
     /** Libellé du badge de statut (dépend du type) */
     public function statusLabel(): string
     {
         return $this->status->label($this->type);
+    }
+
+    /** URL publique de la photo (disque "public"), ou null */
+    public function photoUrl(): ?string
+    {
+        return $this->photo_path ? Storage::disk('public')->url($this->photo_path) : null;
+    }
+
+    /** Libellé du numéro : "IMEI", "Adresse MAC", "N° CNIB"... */
+    public function identifierLabel(): string
+    {
+        return $this->id_document_type
+            ? 'N° '.$this->id_document_type->label()
+            : $this->category->identifierLabel();
+    }
+
+    /**
+     * Objet présenté dans la fenêtre de confirmation (nom + numéro en gras),
+     * pour qu'on ne confonde pas deux objets au nom proche.
+     *
+     * @return array{name: string, idLabel: string, idValue: ?string}
+     */
+    public function confirmSubject(): array
+    {
+        return ['name' => $this->title, 'idLabel' => $this->identifierLabel(), 'idValue' => $this->identifier];
     }
 
     /** Catégorie affichée : "Pièce d'identité — CNIB" pour une pièce */

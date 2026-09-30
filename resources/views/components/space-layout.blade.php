@@ -144,5 +144,9 @@
                 </main>
             </div>
         </div>
+
+        {{-- Outils globaux (stores Alpine de resources/js/app.js) --}}
+        <x-confirm-dialog />
+        <x-image-viewer />
     </body>
 </html>

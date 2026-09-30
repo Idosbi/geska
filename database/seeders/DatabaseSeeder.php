@@ -7,6 +7,7 @@ use App\Models\Declaration;
 use App\Models\Testimonial;
 use App\Models\User;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * Données de DÉVELOPPEMENT uniquement (php artisan migrate:fresh --seed).
@@ -19,6 +20,15 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
+        // Image d'exemple utilisée comme "preuve de possession" des fiches C'est à moi
+        Storage::disk('public')->put('declarations/exemple-preuve.svg', <<<'SVG'
+            <svg xmlns="http://www.w3.org/2000/svg" width="480" height="320" viewBox="0 0 480 320">
+              <rect width="480" height="320" fill="#fff7ed"/>
+              <rect x="150" y="50" width="180" height="220" rx="16" fill="#fed7aa"/>
+              <text x="240" y="170" font-family="sans-serif" font-size="22" text-anchor="middle" fill="#9a3412">Preuve d'exemple</text>
+            </svg>
+            SVG);
+
         $admin = User::factory()->admin()->create(['email' => 'admin@geska.test']);
 
         $police = User::factory()->authority()->create([

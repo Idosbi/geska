@@ -50,7 +50,7 @@ class DeclarationFactory extends Factory
     public function mine(): static
     {
         return $this->ofType(DeclarationType::Mine)->state(fn () => [
-            'photo_path' => 'declarations/preuve-exemple.jpg',
+            'photo_path' => 'declarations/exemple-preuve.svg', // créée par le DatabaseSeeder
             'city' => null,
             'location' => null,
             'event_date' => null,

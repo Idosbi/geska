@@ -1,5 +1,7 @@
 <?php
 
+use App\Enums\DeclarationType;
+use App\Http\Controllers\Citizen\DeclarationController;
 use App\Http\Controllers\Citizen\OverviewController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\ProfileController;
@@ -25,12 +27,15 @@ Route::middleware('auth')->group(function () {
 Route::middleware(['auth', 'role:citizen'])->prefix('citoyen')->name('citizen.')->group(function () {
     Route::get('/', OverviewController::class)->name('home');
 
+    // Listes en cartes (une route par type, même contrôleur)
+    Route::get('objets-perdus', [DeclarationController::class, 'index'])->defaults('type', DeclarationType::Lost->value)->name('lost');
+    Route::get('objets-trouves', [DeclarationController::class, 'index'])->defaults('type', DeclarationType::Found->value)->name('found');
+    Route::get('c-est-a-moi', [DeclarationController::class, 'index'])->defaults('type', DeclarationType::Mine->value)->name('mine');
+    Route::delete('declarations/{declaration}', [DeclarationController::class, 'destroy'])->name('declarations.destroy');
+
     // Pages construites aux étapes suivantes : "bientôt disponible" en attendant,
     // pour que le menu soit déjà entièrement navigable
     foreach ([
-        'lost' => ['objets-perdus', 'Objets perdus'],
-        'found' => ['objets-trouves', 'Objets trouvés'],
-        'mine' => ['c-est-a-moi', "C'est à moi"],
         'history' => ['historique', 'Historique'],
         'messages' => ['messages', 'Messages'],
         'settings' => ['parametres', 'Paramètres'],

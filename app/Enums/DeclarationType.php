@@ -23,6 +23,16 @@ enum DeclarationType: string
         };
     }
 
+    /** Classes Tailwind du pictogramme (fond + icône) quand l'objet n'a pas de photo */
+    public function iconClasses(): string
+    {
+        return match ($this) {
+            self::Lost => 'bg-red-100 text-red-600',
+            self::Found => 'bg-green-100 text-green-600',
+            self::Mine => 'bg-blue-100 text-blue-600',
+        };
+    }
+
     /** Statut d'une déclaration à sa création */
     public function initialStatus(): DeclarationStatus
     {
