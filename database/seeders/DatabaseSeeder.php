@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Enums\IdDocumentType;
+use App\Models\ContactMessage;
 use App\Models\Declaration;
 use App\Models\Testimonial;
 use App\Models\User;
@@ -58,7 +59,14 @@ class DatabaseSeeder extends Seeder
         Declaration::factory()->mine()->computer()->for($citizen)->create(['title' => 'HP ProBook 450']);
         $lostPhone = Declaration::factory()->lost()->phone()->for($citizen)->create(['title' => 'iPhone 13 noir']);
         Declaration::factory()->lost()->idDocument(IdDocumentType::Cnib)->for($citizen)->create();
-        Declaration::factory()->found()->computer()->for($citizen)->create(['title' => 'Dell Latitude']);
+        $foundLaptop = Declaration::factory()->found()->computer()->for($citizen)->create(['title' => 'Dell Latitude']);
+
+        // Message reçu via "Contacter" au sujet de l'ordinateur trouvé (page Messages)
+        ContactMessage::factory()->for($foundLaptop)->create([
+            'sender_name' => 'Moussa Traoré',
+            'sender_email' => 'moussa.traore@example.com',
+            'message' => "Bonjour, je pense que c'est mon ordinateur : il a un autocollant GesKa sur le capot. Comment puis-je le récupérer ?",
+        ]);
 
         // Un autre citoyen a trouvé l'iPhone d'Awa (même IMEI) : correspondance
         // visible sur sa carte, pour essayer la restitution à double validation

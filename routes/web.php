@@ -3,6 +3,8 @@
 use App\Enums\DeclarationType;
 use App\Http\Controllers\Citizen\DeclarationController;
 use App\Http\Controllers\Citizen\DeclareController;
+use App\Http\Controllers\Citizen\HistoryController;
+use App\Http\Controllers\Citizen\MessageController;
 use App\Http\Controllers\Citizen\OverviewController;
 use App\Http\Controllers\Citizen\RestitutionController;
 use App\Http\Controllers\NotificationController;
@@ -47,11 +49,14 @@ Route::middleware(['auth', 'role:citizen'])->prefix('citoyen')->name('citizen.')
     Route::post('declarer', [DeclareController::class, 'store'])->name('declare.store');
     Route::get('declarer/fiche-a-moi', [DeclareController::class, 'lookupMine'])->name('declare.lookup-mine');
 
+    // Historique et messages reçus
+    Route::get('historique', HistoryController::class)->name('history');
+    Route::get('messages', [MessageController::class, 'index'])->name('messages');
+    Route::post('messages/{message}/lu', [MessageController::class, 'markRead'])->name('messages.read');
+
     // Pages construites aux étapes suivantes : "bientôt disponible" en attendant,
     // pour que le menu soit déjà entièrement navigable
     foreach ([
-        'history' => ['historique', 'Historique'],
-        'messages' => ['messages', 'Messages'],
         'settings' => ['parametres', 'Paramètres'],
         'testimonial' => ['mon-avis', 'Mon avis'],
         'profile' => ['profil', 'Mon profil'],

@@ -2,6 +2,9 @@
 
 namespace App\Models;
 
+use Database\Factories\ContactMessageFactory;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -12,6 +15,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class ContactMessage extends Model
 {
+    /** @use HasFactory<ContactMessageFactory> */
+    use HasFactory;
+
     /** @var list<string> */
     protected $fillable = [
         'sender_name',
@@ -27,6 +33,22 @@ class ContactMessage extends Model
         return [
             'read_at' => 'datetime',
         ];
+    }
+
+    /**
+     * Messages reçus par un utilisateur : ceux envoyés au sujet de ses déclarations.
+     *
+     * @param Builder<ContactMessage> $query
+     */
+    public function scopeReceivedBy(Builder $query, User $user): void
+    {
+        $query->whereHas('declaration', fn (Builder $q) => $q->where('user_id', $user->id));
+    }
+
+    /** @param Builder<ContactMessage> $query */
+    public function scopeUnread(Builder $query): void
+    {
+        $query->whereNull('read_at');
     }
 
     /** @return BelongsTo<Declaration, $this> */
