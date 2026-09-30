@@ -9,7 +9,9 @@ use App\Http\Controllers\Citizen\ProfileController;
 use App\Http\Controllers\Citizen\RestitutionController;
 use App\Http\Controllers\Citizen\SupportController;
 use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\Public\BrowseController;
 use App\Http\Controllers\Public\HomeController;
+use App\Http\Controllers\Public\PageController;
 use App\Http\Controllers\Public\VerifyController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -18,6 +20,13 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', HomeController::class)->name('home');
 // 20 vérifications par minute : on ne doit pas pouvoir énumérer les numéros
 Route::get('/verifier', VerifyController::class)->middleware('throttle:20,1')->name('verify');
+Route::get('/parcourir', [BrowseController::class, 'index'])->name('browse');
+// 5 messages par 10 minutes : "Contacter" ne doit pas servir à spammer les déclarants
+Route::post('/parcourir/{declaration}/contacter', [BrowseController::class, 'contact'])->middleware('throttle:5,10')->name('browse.contact');
+Route::get('/faq', [PageController::class, 'faq'])->name('faq');
+Route::get('/a-propos', [PageController::class, 'about'])->name('about');
+Route::get('/contact', [PageController::class, 'contact'])->name('contact');
+Route::post('/contact', [PageController::class, 'sendContact'])->middleware('throttle:5,10')->name('contact.send');
 
 // Lien générique "Mon espace" : renvoie vers l'espace du rôle connecté
 Route::get('/tableau-de-bord', function (Request $request) {

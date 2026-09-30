@@ -318,11 +318,19 @@ profil, Modifier mon profil, Nouvelle déclaration, rubriques de Paramètres.
 
 ## 13. Espace public
 
-Accueil (hero, vérification rapide, statistiques, 3 avis), Vérifier un numéro, Parcourir
-(filtres type / catégorie / ville / recherche texte, pagination de 15, bouton
-« Contacter »), connexion / inscription / mot de passe oublié, FAQ, À propos, contact.
-Un citoyen connecté qui clique « Déclarer » est envoyé vers le formulaire de son tableau
-de bord ; un visiteur est invité à se connecter ou s'inscrire.
+| Page | Contenu |
+|---|---|
+| Accueil `/` | hero avec vérification rapide, aide IMEI / MAC, chiffres réels (objets déclarés, restitués, citoyens, villes), 3 derniers avis publiés (prénom + initiale), appel à l'action |
+| Vérifier `/verifier` | numéro exact, aucune donnée du déclarant ; 20 vérifications par minute |
+| Parcourir `/parcourir` | pertes recherchées et objets trouvés disponibles (jamais C'est à moi, restitution ou restitué) ; filtres type / catégorie / ville / recherche ; 15 par page ; jamais de numéro ni de nom ; bouton « Contacter » (une seule fenêtre pour la page) |
+| « Contacter » | visiteur : nom + email ; connecté : ceux du compte ; message dans les Messages du déclarant, relayé par email avec Reply-To ; jamais sa propre déclaration ; 5 messages / 10 min |
+| FAQ `/faq` | même liste que « Aide et support » (`App\Support\Faq`) |
+| À propos `/a-propos` | mission, valeurs, chiffres réels, équipe, partenaires |
+| Contact `/contact` | message à l'équipe (nom, email, sujet, message ; connecté : compte), lu par l'admin ; 5 messages / 10 min |
+
+Navbar : liens en pilule, « Se connecter » ou « Mon espace », « Déclarer » (visiteur → connexion,
+citoyen → son formulaire, jamais pour une autorité ou l'admin) ; transparente sur les pages à
+hero sombre, opaque au défilement.
 
 ---
 

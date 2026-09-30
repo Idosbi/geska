@@ -22,6 +22,7 @@ class ContactMessage extends Model
     protected $fillable = [
         'sender_name',
         'sender_email',
+        'subject',
         'message',
     ];
 

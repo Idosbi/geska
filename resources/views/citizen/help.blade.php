@@ -1,20 +1,5 @@
-{{-- Aide et support (entrée de la sidebar) : questions fréquentes + message à l'équipe --}}
-@php
-    $faq = [
-        ['q' => "Où trouver l'IMEI de mon téléphone ?",
-         'a' => "Composez *#06# sur le téléphone. S'il est perdu, l'IMEI est inscrit sur le carton d'emballage ou sur la facture d'achat."],
-        ['q' => "Où trouver l'adresse MAC de mon ordinateur ?",
-         'a' => "Dans les paramètres Wi-Fi de l'ordinateur (section « À propos » ou « État »). Elle figure souvent aussi sur l'étiquette sous l'ordinateur."],
-        ['q' => 'Pourquoi enregistrer mes objets dans « C\'est à moi » ?',
-         'a' => "Un objet enregistré est reconnu si quelqu'un vérifie son numéro avant de l'acheter. Et en cas de perte, vous le déclarez perdu en un clic, formulaire déjà rempli."],
-        ['q' => 'Comment se passe une restitution ?',
-         'a' => "Quand un objet trouvé correspond à votre perte, vous confirmez que c'est le vôtre : vous voyez alors les coordonnées de l'autre personne pour convenir d'une remise. La restitution n'est terminée que lorsque vous l'avez confirmée tous les deux."],
-        ['q' => 'Mes coordonnées sont-elles visibles par tout le monde ?',
-         'a' => "Non. Dans « Parcourir », personne ne voit votre nom, votre téléphone ou votre email. On vous contacte par le bouton « Contacter », relayé par GesKa. Vos coordonnées ne sont partagées qu'avec l'autre partie d'une restitution."],
-        ['q' => "Le numéro de ma pièce d'identité est-il public ?",
-         'a' => "Jamais. Il sert uniquement à rapprocher une pièce perdue d'une pièce trouvée, et à la vérification par le numéro exact."],
-    ];
-@endphp
+{{-- Aide et support (entrée de la sidebar) : questions fréquentes (App\Support\Faq, comme la FAQ publique) + message à l'équipe --}}
+@php $faq = \App\Support\Faq::items(); @endphp
 
 <x-space-layout title="Aide et support" active="help">
     <div class="max-w-2xl space-y-6">
