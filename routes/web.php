@@ -9,6 +9,7 @@ use App\Http\Controllers\Citizen\MessageController;
 use App\Http\Controllers\Citizen\OverviewController;
 use App\Http\Controllers\Citizen\ProfileController;
 use App\Http\Controllers\Citizen\RestitutionController;
+use App\Http\Controllers\Citizen\SupportController;
 use App\Http\Controllers\NotificationController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -68,14 +69,14 @@ Route::middleware(['auth', 'role:citizen'])->prefix('citoyen')->name('citizen.')
     Route::patch('compte/telephone', [AccountController::class, 'updatePhone'])->name('account.phone');
     Route::patch('compte/notifications', [AccountController::class, 'updateChannel'])->name('account.channel');
 
-    // Pages construites aux étapes suivantes : "bientôt disponible" en attendant
-    foreach ([
-        'testimonial' => ['mon-avis', 'Mon avis', 'testimonial'],
-        'help' => ['aide', 'Aide et support', 'settings'],
-        'account-deletion' => ['supprimer-mon-compte', 'Supprimer mon compte', 'settings'],
-    ] as $name => [$uri, $title, $active]) {
-        Route::view($uri, 'citizen.coming-soon', ['active' => $active, 'title' => $title])->name($name);
-    }
+    // Mon avis, Aide et support, demande de suppression du compte
+    Route::get('mon-avis', [SupportController::class, 'testimonials'])->name('testimonial');
+    Route::post('mon-avis', [SupportController::class, 'storeTestimonial'])->name('testimonial.store');
+    Route::get('aide', [SupportController::class, 'help'])->name('help');
+    Route::post('aide', [SupportController::class, 'contactTeam'])->name('help.contact');
+    Route::get('supprimer-mon-compte', [SupportController::class, 'deletion'])->name('account-deletion');
+    Route::post('supprimer-mon-compte', [SupportController::class, 'requestDeletion'])->name('account-deletion.request');
+    Route::delete('supprimer-mon-compte', [SupportController::class, 'cancelDeletion'])->name('account-deletion.cancel');
 });
 
 Route::middleware(['auth', 'role:authority'])->prefix('autorite')->name('authority.')->group(function () {
