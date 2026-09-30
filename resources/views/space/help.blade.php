@@ -21,7 +21,7 @@
         <section class="bg-white rounded-2xl shadow-lg p-6 md:p-8">
             <h2 class="text-lg font-bold text-gray-800 mb-1">Contacter l'équipe GesKa</h2>
             <p class="text-gray-500 text-sm mb-6">Nous vous répondrons à <strong>{{ auth()->user()->email }}</strong>.</p>
-            <form method="POST" action="{{ route('citizen.help.contact') }}" class="space-y-4">
+            <form method="POST" action="{{ space_route('help.contact') }}" class="space-y-4">
                 @csrf
                 <div>
                     <x-input-label for="message" value="Votre message" />

@@ -4,6 +4,7 @@ namespace App\Notifications;
 
 use App\Enums\NotifyChannel;
 use App\Models\ContactMessage;
+use App\Support\Space;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
@@ -37,7 +38,7 @@ class ContactMessageReceived extends Notification
         return [
             'title' => 'Nouveau message au sujet de « '.$message->declaration->title.' »',
             'message' => $message->sender_name.' vous a écrit depuis GesKa.',
-            'link' => route('citizen.messages', absolute: false),
+            'link' => Space::route('messages', [], false, $notifiable),
             'contact_message_id' => $message->id,
         ];
     }
@@ -52,7 +53,7 @@ class ContactMessageReceived extends Notification
             ->line($message->sender_name.' vous a écrit au sujet de votre déclaration « '.$message->declaration->title.' » :')
             ->line('« '.$message->message.' »')
             ->line('Répondez simplement à cet email : votre réponse lui parviendra directement.')
-            ->action('Voir mes messages', route('citizen.messages'))
+            ->action('Voir mes messages', Space::route('messages', for: $notifiable))
             ->salutation("L'équipe GesKa");
     }
 }

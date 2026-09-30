@@ -1,12 +1,13 @@
-{{-- Vue d'ensemble de l'espace citoyen (docs/regles-et-parcours.md, section 12) --}}
+{{-- Vue d'ensemble de l'espace citoyen ou autorité (docs/regles-et-parcours.md, sections 12 et 15) --}}
 <x-space-layout title="Vue d'ensemble" active="overview">
     @php
-        $statCards = [
-            ['key' => 'lost', 'label' => 'Objets perdus', 'icon' => 'search', 'route' => 'citizen.lost', 'box' => 'bg-red-100', 'color' => 'text-red-600'],
-            ['key' => 'mine', 'label' => "C'est à moi", 'icon' => 'badge-check', 'route' => 'citizen.mine', 'box' => 'bg-blue-100', 'color' => 'text-blue-600'],
-            ['key' => 'found', 'label' => 'Objets trouvés', 'icon' => 'package-check', 'route' => 'citizen.found', 'box' => 'bg-green-100', 'color' => 'text-green-600'],
-            ['key' => 'returned', 'label' => 'Objets restitués', 'icon' => 'handshake', 'route' => 'citizen.returned', 'box' => 'bg-amber-100', 'color' => 'text-amber-600'],
-        ];
+        $isAuthority = $user->isAuthority();
+        $statCards = collect([
+            ['key' => 'lost', 'label' => $isAuthority ? 'Perdus / volés' : 'Objets perdus', 'icon' => 'search', 'route' => 'lost', 'box' => 'bg-red-100', 'color' => 'text-red-600'],
+            ['key' => 'mine', 'label' => "C'est à moi", 'icon' => 'badge-check', 'route' => 'mine', 'box' => 'bg-blue-100', 'color' => 'text-blue-600'],
+            ['key' => 'found', 'label' => $isAuthority ? 'Saisis / trouvés' : 'Objets trouvés', 'icon' => 'package-check', 'route' => 'found', 'box' => 'bg-green-100', 'color' => 'text-green-600'],
+            ['key' => 'returned', 'label' => 'Objets restitués', 'icon' => 'handshake', 'route' => 'returned', 'box' => 'bg-amber-100', 'color' => 'text-amber-600'],
+        ])->reject(fn ($card) => $isAuthority && $card['key'] === 'mine');
     @endphp
 
     {{-- Profil (pas d'email ici : il n'apparaît que sur Mon profil) --}}
@@ -14,7 +15,13 @@
         <x-avatar :user="$user" class="w-24 h-24 text-3xl" />
         <div class="text-center md:text-left">
             <p class="text-2xl font-bold text-gray-800">{{ $user->name }}</p>
-            <p class="text-sm text-gray-400 mt-1">Membre depuis {{ $user->created_at->isoFormat('MMMM YYYY') }}</p>
+            @if ($isAuthority)
+                <p class="mt-1 inline-flex items-center gap-1.5 text-sm font-medium text-indigo-700">
+                    <x-lucide name="shield-check" class="w-4 h-4" /> Compte officiel · {{ $user->city }}
+                </p>
+            @else
+                <p class="text-sm text-gray-400 mt-1">Membre depuis {{ $user->created_at->isoFormat('MMMM YYYY') }}</p>
+            @endif
         </div>
     </div>
 
@@ -23,7 +30,7 @@
         <h2 class="text-xl font-bold text-gray-800">Vérifier un objet</h2>
         <p class="text-sm text-gray-500 mt-1 mb-6">Vérifiez si un objet a été déclaré perdu ou volé, par son numéro exact.</p>
 
-        <x-verify-form :action="route('citizen.home')" :error="$errors->first('identifier') ?: null" />
+        <x-verify-form :action="space_route('home')" :error="$errors->first('identifier') ?: null" />
 
         @if ($result)
             <x-verification-result :result="$result" class="mt-6" />
@@ -33,7 +40,7 @@
     {{-- Compteurs --}}
     <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-6">
         @foreach ($statCards as $card)
-            <a href="{{ route($card['route']) }}" class="bg-white rounded-2xl shadow-lg p-6 hover:shadow-xl transition-shadow flex items-center gap-4">
+            <a href="{{ space_route($card['route']) }}" class="bg-white rounded-2xl shadow-lg p-6 hover:shadow-xl transition-shadow flex items-center gap-4">
                 <div class="w-14 h-14 rounded-xl flex items-center justify-center {{ $card['box'] }}">
                     <x-lucide :name="$card['icon']" :class="'w-7 h-7 '.$card['color']" />
                 </div>
@@ -46,7 +53,7 @@
     </div>
 
     <div class="my-8">
-        <a href="{{ route('citizen.declare') }}" class="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-gradient-to-br from-brand-500 to-brand-600 text-white font-medium text-sm hover:shadow-lg hover:shadow-brand-500/30 transition">
+        <a href="{{ space_route('declare') }}" class="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-gradient-to-br from-brand-500 to-brand-600 text-white font-medium text-sm hover:shadow-lg hover:shadow-brand-500/30 transition">
             <x-lucide name="plus" class="w-4 h-4" /> Nouvelle déclaration
         </a>
     </div>

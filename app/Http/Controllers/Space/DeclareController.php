@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\Controllers\Citizen;
+namespace App\Http\Controllers\Space;
 
 use App\Enums\Category;
 use App\Enums\DeclarationStatus;
@@ -9,6 +9,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreDeclarationRequest;
 use App\Services\CreateDeclaration;
 use App\Support\Identifier;
+use App\Support\Space;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -27,6 +28,10 @@ class DeclareController extends Controller
     public function create(Request $request): View
     {
         $type = DeclarationType::tryFrom((string) $request->query('type'));
+        // Une autorité ne déclare jamais "C'est à moi" : retour au choix du type
+        if ($type === DeclarationType::Mine && ! $request->user()->isCitizen()) {
+            $type = null;
+        }
         $origin = $request->query('from');
 
         $fromMine = null;
@@ -50,13 +55,13 @@ class DeclareController extends Controller
         }
 
         $fromOverview = ! $type || $origin === 'overview';
-        $cancelRoute = match (true) {
-            $fromOverview => 'citizen.home',
-            $origin === 'mine' => 'citizen.mine',
-            default => $type->value === 'lost' ? 'citizen.lost' : ($type->value === 'found' ? 'citizen.found' : 'citizen.mine'),
-        };
+        $cancelRoute = Space::routeName(match (true) {
+            $fromOverview => 'home',
+            $origin === 'mine' => 'mine',
+            default => $type->value,
+        });
 
-        return view('citizen.declare', [
+        return view('space.declare', [
             'type' => $type,
             'fromOverview' => $fromOverview,
             'fromMine' => $fromMine,
@@ -76,13 +81,7 @@ class DeclareController extends Controller
             $request->fromLost(),
         );
 
-        $listRoute = match ($declaration->type) {
-            DeclarationType::Lost => 'citizen.lost',
-            DeclarationType::Found => 'citizen.found',
-            DeclarationType::Mine => 'citizen.mine',
-        };
-
-        return redirect()->route($listRoute)->with('status', 'Déclaration enregistrée.');
+        return redirect(Space::route($declaration->type->value))->with('status', 'Déclaration enregistrée.');
     }
 
     /**

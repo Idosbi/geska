@@ -45,7 +45,7 @@
 
 <x-space-layout :title="$d->title" :active="$list">
     <div x-data="{ recoverOpen: false, foundOpen: @js($reopenFound), lostOpen: @js($reopenLost) }" class="max-w-6xl" data-details="{{ $d->id }}">
-        <a href="{{ route('citizen.'.$list) }}" class="inline-flex items-center gap-1 text-sm text-gray-500 hover:text-gray-700 mb-6">
+        <a href="{{ space_route($list) }}" class="inline-flex items-center gap-1 text-sm text-gray-500 hover:text-gray-700 mb-6">
             <x-lucide name="chevron-left" class="w-4 h-4" /> {{ $listTitle }}
         </a>
 
@@ -128,7 +128,7 @@
                         @if ($canConfirm || $canMarkFound || $canLoseAgain || $canDelete)
                             <div class="mt-6 pt-5 border-t border-gray-100 flex flex-col sm:flex-row sm:flex-wrap gap-3" data-actions>
                                 @if ($canConfirm)
-                                    <form method="POST" action="{{ route('citizen.restitutions.confirm', $restitution) }}"
+                                    <form method="POST" action="{{ space_route('restitutions.confirm', $restitution) }}"
                                           @submit.prevent="$store.confirm.submit($el, {
                                               title: 'Confirmer la remise de cet objet ?',
                                               message: 'Confirmez uniquement si l\'objet a bien été remis en main propre. Dès que les deux parties ont confirmé, la restitution est close définitivement.',
@@ -153,7 +153,7 @@
                                             <x-lucide name="circle-check" class="w-4 h-4" /> Je l'ai retrouvé
                                         </button>
                                     @else
-                                        <form method="POST" action="{{ route('citizen.declarations.mark-found', $d) }}"
+                                        <form method="POST" action="{{ space_route('declarations.mark-found', $d) }}"
                                               @submit.prevent="$store.confirm.submit($el, {
                                                   title: 'Vous avez retrouvé cet objet ?',
                                                   message: @js($d->category === Category::IdDocument
@@ -178,7 +178,7 @@
                                 @endif
 
                                 @if ($canDelete)
-                                    <form method="POST" action="{{ route('citizen.declarations.destroy', $d) }}" class="sm:ml-auto"
+                                    <form method="POST" action="{{ space_route('declarations.destroy', $d) }}" class="sm:ml-auto"
                                           @submit.prevent="$store.confirm.submit($el, {
                                               title: 'Supprimer cette déclaration ?',
                                               message: 'Elle sera retirée définitivement de GesKa et ne pourra pas être récupérée.',
@@ -204,13 +204,13 @@
                     <div class="space-y-6 lg:col-start-3 lg:row-start-1 lg:row-span-3">
                     {{-- Liens entre la fiche C'est à moi et sa perte --}}
                     @if ($activeLoss)
-                        <a href="{{ route('citizen.declarations.show', $activeLoss) }}" data-lost-record
+                        <a href="{{ space_route('declarations.show', $activeLoss) }}" data-lost-record
                            class="flex items-center gap-2 px-4 py-3 rounded-xl bg-red-50 border border-red-100 text-red-700 text-sm font-medium hover:bg-red-100">
                             <x-lucide name="search-x" class="w-4 h-4 flex-shrink-0" /> Objet perdu — voir la déclaration de perte
                         </a>
                     @endif
                     @if ($d->type === DeclarationType::Lost && $d->mineDeclaration)
-                        <a href="{{ route('citizen.declarations.show', $d->mineDeclaration) }}"
+                        <a href="{{ space_route('declarations.show', $d->mineDeclaration) }}"
                            class="flex items-center gap-2 px-4 py-3 rounded-xl bg-blue-50 border border-blue-100 text-blue-700 text-sm font-medium hover:bg-blue-100">
                             <x-lucide name="badge-check" class="w-4 h-4 flex-shrink-0" /> Voir la fiche C'est à moi
                         </a>
@@ -278,7 +278,7 @@
                                         @endif
 
                                         <div class="flex flex-col sm:flex-row gap-3 mt-4">
-                                            <form method="POST" action="{{ route('citizen.matches.dismiss', [$d, $found]) }}" class="flex-1"
+                                            <form method="POST" action="{{ space_route('matches.dismiss', [$d, $found]) }}" class="flex-1"
                                                   @submit.prevent="$store.confirm.submit($el, {
                                                       title: 'Ce n\'est pas votre objet ?',
                                                       message: 'Cette correspondance ne vous sera plus proposée.',
@@ -289,7 +289,7 @@
                                                     Ce n'est pas mon objet
                                                 </button>
                                             </form>
-                                            <form method="POST" action="{{ route('citizen.matches.claim', [$d, $found]) }}" class="flex-1"
+                                            <form method="POST" action="{{ space_route('matches.claim', [$d, $found]) }}" class="flex-1"
                                                   @submit.prevent="$store.confirm.submit($el, {
                                                       title: 'Lancer la restitution de cet objet ?',
                                                       message: 'Vous confirmez que l\'objet trouvé est bien le vôtre. Vos coordonnées seront communiquées à la personne qui l\'a trouvé pour organiser la remise.',
@@ -364,7 +364,7 @@
                                 <p class="text-xs text-gray-500 mt-1">
                                     Trouvé {{ collect([$found->city, $found->location])->filter()->join(' — ') }}{{ $found->event_date ? ' • le '.$found->event_date->isoFormat('D MMMM YYYY') : '' }}
                                 </p>
-                                <form method="POST" action="{{ route('citizen.matches.claim', [$d, $found]) }}" class="mt-3"
+                                <form method="POST" action="{{ space_route('matches.claim', [$d, $found]) }}" class="mt-3"
                                       @submit.prevent="$store.confirm.submit($el, {
                                           title: 'Lancer la restitution de cet objet ?',
                                           message: 'Vous confirmerez chacun la remise en main propre ; l\'objet reviendra ensuite dans C\'est à moi. Vos coordonnées seront communiquées à la personne qui l\'a trouvé.',
@@ -386,7 +386,7 @@
                                     Non, je l'ai retrouvé moi-même
                                 </button>
                             @else
-                                <form method="POST" action="{{ route('citizen.declarations.mark-found', $d) }}"
+                                <form method="POST" action="{{ space_route('declarations.mark-found', $d) }}"
                                       @submit.prevent="$store.confirm.submit($el, {
                                           title: 'Vous avez retrouvé cet objet ?',
                                           message: @js($d->category === Category::IdDocument
@@ -411,7 +411,7 @@
         @if ($needsIdentifier || $needsPhoto)
             <div x-show="foundOpen" x-transition.opacity style="display: none" @keydown.escape.window="foundOpen = false"
                  class="fixed inset-0 z-[80] flex items-center justify-center p-4 bg-gray-900/60" @click.self="foundOpen = false" role="dialog" aria-modal="true">
-                <form method="POST" action="{{ route('citizen.declarations.mark-found', $d) }}" enctype="multipart/form-data"
+                <form method="POST" action="{{ space_route('declarations.mark-found', $d) }}" enctype="multipart/form-data"
                       class="bg-white rounded-2xl shadow-2xl max-w-md w-full max-h-[90vh] overflow-y-auto"
                       @submit.prevent="$el.reportValidity() && $store.confirm.submit($el, {
                           title: 'Vous avez retrouvé cet objet ?',

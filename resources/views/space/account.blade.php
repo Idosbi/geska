@@ -11,7 +11,7 @@
 
 <x-space-layout title="Gérer mon compte" active="settings">
     <div class="max-w-2xl space-y-6">
-        <a href="{{ route('citizen.settings') }}" class="inline-flex items-center gap-1 text-sm text-gray-500 hover:text-gray-700">
+        <a href="{{ space_route('settings') }}" class="inline-flex items-center gap-1 text-sm text-gray-500 hover:text-gray-700">
             <x-lucide name="chevron-left" class="w-4 h-4" /> Paramètres
         </a>
 
@@ -19,7 +19,7 @@
         <section class="{{ $card }}">
             <h2 class="text-lg font-bold text-gray-800 mb-1 flex items-center gap-2"><x-lucide name="mail" class="w-5 h-5 text-brand-600" /> Adresse email</h2>
             <p class="text-gray-500 text-sm mb-6">Elle vous sert à vous connecter. Votre mot de passe est demandé pour la changer.</p>
-            <form method="POST" action="{{ route('citizen.account.email') }}" class="space-y-4"
+            <form method="POST" action="{{ space_route('account.email') }}" class="space-y-4"
                   x-data @submit.prevent="$store.confirm.submit($el, {
                       title: 'Changer votre adresse email ?',
                       message: 'Vous vous connecterez désormais avec ' + $el.email.value + '.',
@@ -45,7 +45,7 @@
         <section class="{{ $card }}">
             <h2 class="text-lg font-bold text-gray-800 mb-1 flex items-center gap-2"><x-lucide name="phone" class="w-5 h-5 text-brand-600" /> Numéro de téléphone</h2>
             <p class="text-gray-500 text-sm mb-6">Il vous sert aussi à vous connecter, et à être joint pendant une restitution.</p>
-            <form method="POST" action="{{ route('citizen.account.phone') }}" class="space-y-4"
+            <form method="POST" action="{{ space_route('account.phone') }}" class="space-y-4"
                   x-data @submit.prevent="$store.confirm.submit($el, {
                       title: 'Changer votre numéro ?',
                       message: $el.phone.value + ($el.querySelector('[type=checkbox][name=phone_is_whatsapp]').checked ? ' (WhatsApp)' : '') + ' deviendra votre numéro de contact.',
@@ -71,7 +71,7 @@
         <section class="{{ $card }}">
             <h2 class="text-lg font-bold text-gray-800 mb-1 flex items-center gap-2"><x-lucide name="bell-ring" class="w-5 h-5 text-brand-600" /> Recevoir mes notifications par</h2>
             <p class="text-gray-500 text-sm mb-6">Pour être prévenu hors du site (objet retrouvé, restitution...). Les notifications restent toujours visibles dans la cloche.</p>
-            <form method="POST" action="{{ route('citizen.account.channel') }}" class="space-y-4"
+            <form method="POST" action="{{ space_route('account.channel') }}" class="space-y-4"
                   x-data @submit.prevent="$store.confirm.submit($el, {
                       title: 'Recevoir vos notifications par ' + ($el.querySelector('[name=notify_channel]:checked').value === 'whatsapp' ? 'WhatsApp' : 'email') + ' ?',
                       message: 'Les notifications sur vos objets vous seront envoyées par ce moyen.',

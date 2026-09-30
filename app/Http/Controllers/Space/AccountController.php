@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\Controllers\Citizen;
+namespace App\Http\Controllers\Space;
 
 use App\Enums\NotifyChannel;
 use App\Http\Controllers\Controller;
@@ -22,7 +22,7 @@ class AccountController extends Controller
 {
     public function show(Request $request): View
     {
-        return view('citizen.account', ['user' => $request->user()]);
+        return view('space.account', ['user' => $request->user()]);
     }
 
     /** L'email sert à se connecter : le mot de passe actuel est exigé */

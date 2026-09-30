@@ -1,12 +1,13 @@
 <?php
 
-namespace App\Http\Controllers\Citizen;
+namespace App\Http\Controllers\Space;
 
 use App\Enums\DeclarationStatus;
 use App\Enums\DeclarationType;
 use App\Http\Controllers\Controller;
 use App\Models\Declaration;
 use App\Services\MatchFinder;
+use App\Support\Space;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -48,9 +49,36 @@ class DeclarationController extends Controller
         ],
     ];
 
-    public function index(Request $request, string $list, MatchFinder $matchFinder): View
+    /** Textes de l'autorité : signalements perdus / volés, saisis / trouvés */
+    private const AUTHORITY_TEXTS = [
+        'lost' => [
+            'title' => 'Perdus / volés',
+            'intro' => 'Les objets signalés perdus ou volés par votre service, avec leurs correspondances.',
+            'empty' => 'Aucun signalement en cours',
+        ],
+        'found' => [
+            'title' => 'Saisis / trouvés',
+            'intro' => 'Les objets saisis ou déposés auprès de votre service, en attente de leur propriétaire.',
+            'empty' => 'Aucun objet saisi ou trouvé en attente',
+        ],
+        'returned' => [
+            'title' => 'Objets restitués',
+            'intro' => 'Les objets saisis ou trouvés que votre service a rendus à leur propriétaire.',
+            'empty' => 'Aucun objet restitué pour le moment',
+        ],
+    ];
+
+    /** Textes et type d'une liste, selon l'espace (citoyen ou autorité) */
+    private static function listConfig(string $list): array
     {
         $config = self::LISTS[$list];
+
+        return auth()->user()->isAuthority() ? [...$config, ...(self::AUTHORITY_TEXTS[$list] ?? [])] : $config;
+    }
+
+    public function index(Request $request, string $list, MatchFinder $matchFinder): View
+    {
+        $config = self::listConfig($list);
 
         $query = $request->user()->declarations()
             ->ofType($config['type'])
@@ -77,7 +105,7 @@ class DeclarationController extends Controller
                 : collect());
         }
 
-        return view('citizen.declarations.index', [
+        return view('space.declarations.index', [
             'list' => $list,
             'type' => $config['type'],
             'texts' => $config,
@@ -97,10 +125,10 @@ class DeclarationController extends Controller
         $list = self::listOf($declaration);
         $isRecord = $declaration->type === DeclarationType::Mine;
 
-        return view('citizen.declarations.show', [
+        return view('space.declarations.show', [
             'declaration' => $declaration,
             'list' => $list,
-            'listTitle' => self::LISTS[$list]['title'],
+            'listTitle' => self::listConfig($list)['title'],
             'history' => $declaration->objectHistory(),
             // Correspondances possibles d'une perte encore recherchée (section 6)
             'matches' => $declaration->status === DeclarationStatus::Searching ? $matchFinder->find($declaration) : collect(),
@@ -122,7 +150,7 @@ class DeclarationController extends Controller
         $declaration->delete();
 
         // Jamais "back()" : la page détails de l'objet n'existe plus
-        return redirect()->route('citizen.'.$list)->with('status', 'Déclaration supprimée.');
+        return redirect(Space::route($list))->with('status', 'Déclaration supprimée.');
     }
 
     /** Liste où apparaît la déclaration (menu actif, lien de retour) */

@@ -171,7 +171,7 @@ describe('restitution à double validation', function () {
         completeRestitution();
 
         expect($this->lost->fresh()->mine_declaration_id)->toBeNull();
-        Notification::assertSentTo($this->owner, RestitutionCompleted::class, fn ($n) => $n->link === route('citizen.lost', absolute: false));
+        Notification::assertSentTo($this->owner, RestitutionCompleted::class, fn ($n) => $n->link === route('citizen.declarations.show', $this->lost, absolute: false));
     });
 
     test("le trouveur retrouve l'objet dans Objets restitués", function () {

@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\Controllers\Citizen;
+namespace App\Http\Controllers\Space;
 
 use App\Http\Controllers\Controller;
 use App\Models\ContactMessage;
@@ -17,7 +17,7 @@ class MessageController extends Controller
 {
     public function index(Request $request): View
     {
-        return view('citizen.messages', [
+        return view('space.messages', [
             'messages' => ContactMessage::receivedBy($request->user())
                 ->with('declaration')
                 ->latest()

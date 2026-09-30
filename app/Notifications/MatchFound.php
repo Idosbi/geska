@@ -4,6 +4,7 @@ namespace App\Notifications;
 
 use App\Enums\NotifyChannel;
 use App\Models\Declaration;
+use App\Support\Space;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
@@ -39,7 +40,7 @@ class MatchFound extends Notification
         return [
             'title' => 'Votre objet a peut-être été retrouvé',
             'message' => "Un objet correspondant à votre déclaration « {$this->lost->title} » a été déclaré trouvé.",
-            'link' => route('citizen.lost', absolute: false),
+            'link' => Space::route('declarations.show', $this->lost, false, $notifiable),
             'lost_id' => $this->lost->id,
             'found_id' => $this->found->id,
         ];
@@ -51,7 +52,7 @@ class MatchFound extends Notification
             ->subject('GesKa — votre objet a peut-être été retrouvé')
             ->greeting('Bonjour '.$notifiable->first_name.',')
             ->line("Un objet correspondant à votre déclaration « {$this->lost->title} » vient d'être déclaré trouvé sur GesKa.")
-            ->action('Voir la correspondance', route('citizen.lost'))
+            ->action('Voir la correspondance', Space::route('declarations.show', $this->lost, for: $notifiable))
             ->line("Par sécurité, la restitution ne sera terminée que lorsque vous l'aurez confirmée tous les deux.")
             ->salutation("L'équipe GesKa");
     }

@@ -12,6 +12,7 @@ use App\Models\Restitution;
 use App\Models\User;
 use App\Notifications\RestitutionCompleted;
 use App\Notifications\RestitutionStarted;
+use App\Support\Space;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -107,7 +108,7 @@ final class RestitutionService
                 // la perte a déjà une photo et un numéro (jamais pour une pièce)
                 if ($lost->mineDeclaration) {
                     $lost->mineDeclaration->forceFill(['status' => DeclarationStatus::Owned])->save();
-                } elseif ($lost->category !== Category::IdDocument && $lost->identifier && $lost->photo_path) {
+                } elseif ($lost->user->isCitizen() && $lost->category !== Category::IdDocument && $lost->identifier && $lost->photo_path) {
                     $record = $this->lossRecovery->createRecordFromLoss($lost, $lost->identifier);
                     $record->recordEvent(DeclarationEventType::RegisteredAsMine, $lost->user);
                 }
@@ -124,12 +125,13 @@ final class RestitutionService
             // Propriétaire : sa fiche C'est à moi ; sinon, lien vers le formulaire
             // pré-rempli pour l'y enregistrer (photo ou numéro à compléter)
             $lostLink = match (true) {
-                (bool) $lost->mine_declaration_id => route('citizen.mine', absolute: false),
-                $lost->category === Category::IdDocument => route('citizen.lost', absolute: false),
-                default => route('citizen.declare', ['type' => 'mine', 'from_lost' => $lost->id], absolute: false),
+                (bool) $lost->mine_declaration_id => Space::route('mine', [], false, $lost->user),
+                // Pièce d'identité, ou perte d'une autorité : jamais de fiche C'est à moi
+                $lost->category === Category::IdDocument || ! $lost->user->isCitizen() => Space::route('declarations.show', $lost, false, $lost->user),
+                default => Space::route('declare', ['type' => 'mine', 'from_lost' => $lost->id], false, $lost->user),
             };
             $lost->user->notify(new RestitutionCompleted($lost->title, $lostLink));
-            $restitution->foundDeclaration->user->notify(new RestitutionCompleted($restitution->foundDeclaration->title, route('citizen.returned', absolute: false)));
+            $restitution->foundDeclaration->user->notify(new RestitutionCompleted($restitution->foundDeclaration->title, Space::route('returned', [], false, $restitution->foundDeclaration->user)));
         }
 
         return $restitution;

@@ -18,6 +18,16 @@
         'mine' => ['label' => "C'est à moi", 'icon' => 'badge-check', 'title' => "Enregistrer un objet qui m'appartient",
             'intro' => 'Associez un appareil à votre compte, avec une preuve de possession.'],
     ];
+    // Autorité : signalements officiels, libellés « perdu / volé » et « saisi / trouvé », jamais C'est à moi
+    $isAuthority = auth()->user()->isAuthority();
+    if ($isAuthority) {
+        $types = [
+            'lost' => ['label' => 'Perdu / volé', 'icon' => 'search', 'title' => 'Signaler un objet perdu ou volé',
+                'intro' => "Objet déclaré perdu ou volé auprès de votre service : il sera rapproché des objets trouvés."],
+            'found' => ['label' => 'Saisi / trouvé', 'icon' => 'package-check', 'title' => 'Signaler un objet saisi ou trouvé',
+                'intro' => 'Objet saisi ou déposé auprès de votre service : son propriétaire sera prévenu en cas de correspondance.'],
+        ];
+    }
     $isMine = $type === DeclarationType::Mine;
     $categories = collect(Category::cases())->filter(fn (Category $c) => ! $type || $c->allowsType($type));
 
@@ -50,10 +60,10 @@
                     <h2 class="text-xl font-bold text-gray-800 mb-1">Que souhaitez-vous déclarer ?</h2>
                     <p class="text-gray-500 mb-6">Choisissez le type de déclaration.</p>
                 @endunless
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div @class(['grid grid-cols-1 gap-3', 'sm:grid-cols-3' => count($types) === 3, 'sm:grid-cols-2' => count($types) === 2])>
                     @foreach ($types as $key => $t)
                         @php $selected = $type?->value === $key; @endphp
-                        <a href="{{ route('citizen.declare', ['type' => $key, 'from' => 'overview']) }}"
+                        <a href="{{ space_route('declare', ['type' => $key, 'from' => 'overview']) }}"
                            @class(['flex items-center gap-3 p-4 rounded-2xl border-2 transition-all',
                                    'border-brand-400 bg-brand-50' => $selected,
                                    'border-gray-200 bg-white hover:border-brand-300' => ! $selected])>
@@ -99,6 +109,13 @@
                 <h2 class="text-xl font-bold text-gray-800 mb-1">{{ $types[$type->value]['title'] }}</h2>
                 <p class="text-gray-500 text-sm mb-8">{{ $types[$type->value]['intro'] }}</p>
 
+                @if ($isAuthority)
+                    <p class="flex items-center gap-2 p-4 mb-8 rounded-xl bg-indigo-50 border border-indigo-100 text-sm text-indigo-800">
+                        <x-lucide name="shield-check" class="w-5 h-5 flex-shrink-0 text-indigo-600" />
+                        <span>Signalement officiel : il portera le badge « Officiel » et le nom de votre service, <strong>{{ auth()->user()->name }}</strong>.</span>
+                    </p>
+                @endif
+
                 @if ($fromMine)
                     <div class="flex items-center gap-4 p-4 mb-8 rounded-xl bg-blue-50 border border-blue-100">
                         @if ($fromMine->photoUrl())
@@ -121,7 +138,7 @@
                     </div>
                 @endif
 
-                <form method="POST" action="{{ route('citizen.declare.store') }}" enctype="multipart/form-data" class="space-y-6"
+                <form method="POST" action="{{ space_route('declare.store') }}" enctype="multipart/form-data" class="space-y-6"
                       @submit.prevent="$store.confirm.submit($el, {
                           title: @js($isMine ? 'Enregistrer cet objet comme le vôtre ?' : 'Publier cette déclaration ?'),
                           message: 'Vérifiez vos informations : le numéro ne pourra plus être modifié ensuite.',
@@ -187,7 +204,7 @@
                                    @class([$inputClass, 'bg-gray-50 text-gray-500' => $fromMine])
                                    :placeholder="category && fields[category] ? fields[category].placeholder : 'Choisissez d\'abord une catégorie'"
                                    :disabled="isIdDocument"
-                                   @if ($type === DeclarationType::Lost && ! $fromMine) @change="lookupMine($event.target.value)" @endif>
+                                   @if ($type === DeclarationType::Lost && ! $fromMine && ! $isAuthority) @change="lookupMine($event.target.value)" @endif>
                             <p class="text-xs text-gray-400 mt-1.5" x-show="category && fields[category] && fields[category].hint" x-text="category && fields[category] ? fields[category].hint : ''"></p>
                             <x-input-error :messages="$errors->get('identifier')" class="mt-2" />
 
@@ -196,7 +213,7 @@
                                 <div class="mt-3 flex flex-col sm:flex-row sm:items-center gap-3 p-4 rounded-xl bg-blue-50 border border-blue-100 text-sm text-blue-800">
                                     <x-lucide name="badge-check" class="w-5 h-5 flex-shrink-0 text-blue-600" />
                                     <p class="flex-1">Ce numéro correspond à <strong x-text="mineMatch.title"></strong>, enregistré dans C'est à moi.</p>
-                                    <a :href="@js(route('citizen.declare', ['type' => 'lost', 'from' => request('from')])) + '&from_mine=' + mineMatch.id"
+                                    <a :href="@js(space_route('declare', ['type' => 'lost', 'from' => request('from')])) + '&from_mine=' + mineMatch.id"
                                        class="px-4 py-2 rounded-lg bg-gradient-to-br from-brand-500 to-brand-600 text-white text-xs font-semibold text-center whitespace-nowrap">
                                         Utiliser ses informations
                                     </a>

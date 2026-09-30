@@ -11,8 +11,8 @@ use App\Models\User;
 
 /**
  * Sidebar de chaque espace, par rôle : une seule source de vérité
- * (docs/regles-et-parcours.md, section 12). L'espace autorité réutilisera le
- * même layout avec sa propre liste.
+ * (docs/regles-et-parcours.md, sections 12, 14 et 15). Citoyen, autorité et
+ * admin partagent le même layout, chacun avec sa liste.
  *
  * Le menu est une liste de blocs : ['title' => ?string, 'items' => [...]].
  * Chaque entrée : key (comparée à la page active), label, icon (Lucide),
@@ -43,6 +43,21 @@ final class SpaceMenu
                     ['key' => 'help', 'label' => 'Aide et support', 'icon' => 'life-buoy', 'route' => 'citizen.help'],
                     ['key' => 'settings', 'label' => 'Paramètres', 'icon' => 'settings', 'route' => 'citizen.settings'],
                     ['key' => 'testimonial', 'label' => 'Mon avis', 'icon' => 'star', 'route' => 'citizen.testimonial'],
+                ]],
+            ],
+            Role::Authority => [
+                ['title' => null, 'items' => [
+                    ['key' => 'overview', 'label' => "Vue d'ensemble", 'icon' => 'layout-dashboard', 'route' => 'authority.home'],
+                ]],
+                ['title' => 'Signalements', 'items' => [
+                    ['key' => 'lost', 'label' => 'Perdus / volés', 'icon' => 'search', 'route' => 'authority.lost', 'count' => 'lost'],
+                    ['key' => 'found', 'label' => 'Saisis / trouvés', 'icon' => 'package-check', 'route' => 'authority.found', 'count' => 'found'],
+                    ['key' => 'returned', 'label' => 'Objets restitués', 'icon' => 'handshake', 'route' => 'authority.returned', 'count' => 'returned'],
+                ]],
+                ['title' => null, 'items' => [
+                    ['key' => 'messages', 'label' => 'Messages', 'icon' => 'inbox', 'route' => 'authority.messages', 'count' => 'messages'],
+                    ['key' => 'help', 'label' => 'Aide et support', 'icon' => 'life-buoy', 'route' => 'authority.help'],
+                    ['key' => 'settings', 'label' => 'Paramètres', 'icon' => 'settings', 'route' => 'authority.settings'],
                 ]],
             ],
             Role::Admin => [

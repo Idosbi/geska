@@ -5,19 +5,19 @@ use App\Http\Controllers\Admin\DeletionController as AdminDeletionController;
 use App\Http\Controllers\Admin\MessageController as AdminMessageController;
 use App\Http\Controllers\Admin\OverviewController as AdminOverviewController;
 use App\Http\Controllers\Admin\TestimonialController as AdminTestimonialController;
-use App\Http\Controllers\Citizen\AccountController;
-use App\Http\Controllers\Citizen\DeclarationController;
-use App\Http\Controllers\Citizen\DeclareController;
-use App\Http\Controllers\Citizen\MessageController;
-use App\Http\Controllers\Citizen\OverviewController;
 use App\Http\Controllers\Citizen\ProfileController;
-use App\Http\Controllers\Citizen\RestitutionController;
-use App\Http\Controllers\Citizen\SupportController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\Public\BrowseController;
 use App\Http\Controllers\Public\HomeController;
 use App\Http\Controllers\Public\PageController;
 use App\Http\Controllers\Public\VerifyController;
+use App\Http\Controllers\Space\AccountController;
+use App\Http\Controllers\Space\DeclarationController;
+use App\Http\Controllers\Space\DeclareController;
+use App\Http\Controllers\Space\MessageController;
+use App\Http\Controllers\Space\OverviewController;
+use App\Http\Controllers\Space\RestitutionController;
+use App\Http\Controllers\Space\SupportController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -44,33 +44,55 @@ Route::middleware('auth')->group(function () {
     Route::post('/notifications/tout-lu', [NotificationController::class, 'markAllRead'])->name('notifications.read-all');
 });
 
-// Espace citoyen (docs/regles-et-parcours.md, section 12)
-Route::middleware(['auth', 'role:citizen'])->prefix('citoyen')->name('citizen.')->group(function () {
+/*
+| Espaces connectés citoyen et autorité (docs/regles-et-parcours.md, sections 12 et 15) :
+| l'autorité, c'est « l'espace citoyen avec des options en plus ». Les routes
+| communes sont déclarées une seule fois, pour /citoyen (citizen.*) et
+| /autorite (authority.*) ; les liens des vues passent par space_route().
+*/
+$sharedSpaceRoutes = function () {
     Route::get('/', OverviewController::class)->name('home');
 
     // Listes en cartes (une route par liste, même contrôleur)
     Route::get('objets-perdus', [DeclarationController::class, 'index'])->defaults('list', 'lost')->name('lost');
-    Route::get('c-est-a-moi', [DeclarationController::class, 'index'])->defaults('list', 'mine')->name('mine');
     Route::get('objets-trouves', [DeclarationController::class, 'index'])->defaults('list', 'found')->name('found');
     Route::get('objets-restitues', [DeclarationController::class, 'index'])->defaults('list', 'returned')->name('returned');
     Route::get('objets/{declaration}', [DeclarationController::class, 'show'])->name('declarations.show');
     Route::delete('declarations/{declaration}', [DeclarationController::class, 'destroy'])->name('declarations.destroy');
 
-    // Cycle de vie : correspondances, restitution, "Je l'ai retrouvé" / "Je l'ai perdu"
+    // Cycle de vie : correspondances, restitution, "Je l'ai retrouvé"
     Route::post('declarations/{declaration}/correspondances/{found}/ecarter', [RestitutionController::class, 'dismiss'])->name('matches.dismiss');
     Route::post('declarations/{declaration}/correspondances/{found}/c-est-mon-objet', [RestitutionController::class, 'claim'])->name('matches.claim');
     Route::post('restitutions/{restitution}/confirmer', [RestitutionController::class, 'confirm'])->name('restitutions.confirm');
     Route::post('declarations/{declaration}/retrouve', [RestitutionController::class, 'markFound'])->name('declarations.mark-found');
-    Route::post('declarations/{declaration}/perdu', [RestitutionController::class, 'loseAgain'])->name('declarations.lose-again');
 
     // Nouvelle déclaration
     Route::get('declarer', [DeclareController::class, 'create'])->name('declare');
     Route::post('declarer', [DeclareController::class, 'store'])->name('declare.store');
-    Route::get('declarer/fiche-a-moi', [DeclareController::class, 'lookupMine'])->name('declare.lookup-mine');
 
     // Messages reçus
     Route::get('messages', [MessageController::class, 'index'])->name('messages');
     Route::post('messages/{message}/lu', [MessageController::class, 'markRead'])->name('messages.read');
+
+    // Paramètres : page d'accueil des rubriques, puis "Gérer mon compte"
+    Route::view('parametres', 'space.settings')->name('settings');
+    Route::get('compte', [AccountController::class, 'show'])->name('account');
+    Route::patch('compte/email', [AccountController::class, 'updateEmail'])->name('account.email');
+    Route::patch('compte/telephone', [AccountController::class, 'updatePhone'])->name('account.phone');
+    Route::patch('compte/notifications', [AccountController::class, 'updateChannel'])->name('account.channel');
+
+    // Aide et support
+    Route::get('aide', [SupportController::class, 'help'])->name('help');
+    Route::post('aide', [SupportController::class, 'contactTeam'])->name('help.contact');
+};
+
+// Espace citoyen : routes communes + C'est à moi, Mon profil, Mon avis, suppression du compte
+Route::middleware(['auth', 'role:citizen'])->prefix('citoyen')->name('citizen.')->group(function () use ($sharedSpaceRoutes) {
+    $sharedSpaceRoutes();
+
+    Route::get('c-est-a-moi', [DeclarationController::class, 'index'])->defaults('list', 'mine')->name('mine');
+    Route::post('declarations/{declaration}/perdu', [RestitutionController::class, 'loseAgain'])->name('declarations.lose-again');
+    Route::get('declarer/fiche-a-moi', [DeclareController::class, 'lookupMine'])->name('declare.lookup-mine');
 
     // Mon profil (depuis "Voir mon profil" en bas de la sidebar)
     Route::get('profil', [ProfileController::class, 'show'])->name('profile');
@@ -78,25 +100,17 @@ Route::middleware(['auth', 'role:citizen'])->prefix('citoyen')->name('citizen.')
     Route::patch('profil', [ProfileController::class, 'update'])->name('profile.update');
     Route::post('profil/photo', [ProfileController::class, 'updateAvatar'])->name('profile.avatar');
 
-    // Paramètres : page d'accueil des rubriques, puis "Gérer mon compte"
-    Route::view('parametres', 'citizen.settings')->name('settings');
-    Route::get('compte', [AccountController::class, 'show'])->name('account');
-    Route::patch('compte/email', [AccountController::class, 'updateEmail'])->name('account.email');
-    Route::patch('compte/telephone', [AccountController::class, 'updatePhone'])->name('account.phone');
-    Route::patch('compte/notifications', [AccountController::class, 'updateChannel'])->name('account.channel');
-
-    // Mon avis, Aide et support, demande de suppression du compte
+    // Mon avis, demande de suppression du compte (un compte autorité est supprimé par l'admin)
     Route::get('mon-avis', [SupportController::class, 'testimonials'])->name('testimonial');
     Route::post('mon-avis', [SupportController::class, 'storeTestimonial'])->name('testimonial.store');
-    Route::get('aide', [SupportController::class, 'help'])->name('help');
-    Route::post('aide', [SupportController::class, 'contactTeam'])->name('help.contact');
     Route::get('supprimer-mon-compte', [SupportController::class, 'deletion'])->name('account-deletion');
     Route::post('supprimer-mon-compte', [SupportController::class, 'requestDeletion'])->name('account-deletion.request');
     Route::delete('supprimer-mon-compte', [SupportController::class, 'cancelDeletion'])->name('account-deletion.cancel');
 });
 
-Route::middleware(['auth', 'role:authority'])->prefix('autorite')->name('authority.')->group(function () {
-    Route::view('/', 'spaces.placeholder', ['space' => 'Espace autorité'])->name('home');
+// Espace autorité (police, gendarmerie) : routes communes + options propres (étapes suivantes)
+Route::middleware(['auth', 'role:authority'])->prefix('autorite')->name('authority.')->group(function () use ($sharedSpaceRoutes) {
+    $sharedSpaceRoutes();
 });
 
 // Mini-admin (docs/regles-et-parcours.md, section 14)

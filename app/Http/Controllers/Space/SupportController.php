@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\Controllers\Citizen;
+namespace App\Http\Controllers\Space;
 
 use App\Enums\TestimonialStatus;
 use App\Http\Controllers\Controller;
@@ -45,7 +45,7 @@ class SupportController extends Controller
 
     public function help(): View
     {
-        return view('citizen.help');
+        return view('space.help');
     }
 
     /** Message à l'équipe GesKa : nom et email repris du compte, jamais du formulaire */

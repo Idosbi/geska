@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\Controllers\Citizen;
+namespace App\Http\Controllers\Space;
 
 use App\Enums\Category;
 use App\Http\Controllers\Controller;
@@ -42,7 +42,7 @@ class OverviewController extends Controller
 
     private function view($user, $result): View
     {
-        return view('citizen.overview', [
+        return view('space.overview', [
             'user' => $user,
             'counts' => SpaceMenu::counts($user),
             'recentNotifications' => $user->notifications()->latest()->limit(5)->get(),

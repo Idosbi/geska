@@ -1,7 +1,7 @@
 {{-- Paramètres : une carte par rubrique (docs/regles-et-parcours.md, section 12) --}}
 @php
     $sections = [
-        ['title' => 'Gérer mon compte', 'icon' => 'user-cog', 'route' => 'citizen.account',
+        ['title' => 'Gérer mon compte', 'icon' => 'user-cog', 'route' => 'account',
          'text' => 'Adresse email, numéro de téléphone, mot de passe et moyen de recevoir vos notifications.'],
     ];
 @endphp
@@ -12,7 +12,7 @@
 
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             @foreach ($sections as $section)
-                <a href="{{ route($section['route']) }}" class="group flex items-start gap-4 p-5 bg-white rounded-2xl shadow-lg hover:shadow-xl hover:-translate-y-0.5 transition-all">
+                <a href="{{ space_route($section['route']) }}" class="group flex items-start gap-4 p-5 bg-white rounded-2xl shadow-lg hover:shadow-xl hover:-translate-y-0.5 transition-all">
                     <div class="w-11 h-11 rounded-xl bg-brand-100 flex items-center justify-center flex-shrink-0">
                         <x-lucide :name="$section['icon']" class="w-5 h-5 text-brand-600" />
                     </div>
@@ -27,7 +27,8 @@
             @endforeach
         </div>
 
-        {{-- Zone de danger, à part --}}
+        {{-- Zone de danger, à part (un compte autorité est supprimé par l'admin) --}}
+        @if (auth()->user()->isCitizen())
         <a href="{{ route('citizen.account-deletion') }}" class="mt-8 flex items-start gap-4 p-5 bg-white rounded-2xl shadow-lg border border-red-100 hover:border-red-200 transition-colors">
             <div class="w-11 h-11 rounded-xl bg-red-100 flex items-center justify-center flex-shrink-0">
                 <x-lucide name="user-x" class="w-5 h-5 text-red-600" />
@@ -37,5 +38,6 @@
                 <p class="text-sm text-gray-500 mt-1">Demande de suppression définitive de votre compte et de vos déclarations, validée par l'équipe GesKa.</p>
             </div>
         </a>
+        @endif
     </div>
 </x-space-layout>

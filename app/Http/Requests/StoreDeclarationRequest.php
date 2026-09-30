@@ -48,7 +48,10 @@ class StoreDeclarationRequest extends FormRequest
         $fromMine = $this->filled('from_mine_id');
 
         return [
-            'type' => ['required', Rule::enum(DeclarationType::class)],
+            // Une autorité ne déclare jamais "C'est à moi" (section 4)
+            'type' => ['required', $this->user()->isAuthority()
+                ? Rule::enum(DeclarationType::class)->except([DeclarationType::Mine])
+                : Rule::enum(DeclarationType::class)],
             'category' => ['required', Rule::enum(Category::class)],
             'from_mine_id' => ['nullable', 'integer'],
             'from_lost_id' => ['nullable', 'integer'],

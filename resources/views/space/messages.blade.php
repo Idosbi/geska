@@ -28,7 +28,7 @@
                         <x-lucide name="reply" class="w-3.5 h-3.5" /> Répondre par email ({{ $message->sender_email }})
                     </a>
                     @unless ($message->read_at)
-                        <form method="POST" action="{{ route('citizen.messages.read', $message) }}">
+                        <form method="POST" action="{{ space_route('messages.read', $message) }}">
                             @csrf
                             <button type="submit" class="text-xs text-gray-400 hover:text-gray-600">Marquer comme lu</button>
                         </form>

@@ -54,7 +54,7 @@ final class LossRecovery
         }
 
         $record = $loss->mineDeclaration;
-        $needsNewRecord = ! $record && $loss->category !== Category::IdDocument;
+        $needsNewRecord = ! $record && $loss->category !== Category::IdDocument && $user->isCitizen();
 
         // Fiche à créer : il faut un numéro et une photo de preuve (règles de C'est à moi)
         if ($needsNewRecord) {

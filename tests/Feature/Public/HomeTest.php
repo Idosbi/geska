@@ -31,11 +31,16 @@ test("un visiteur qui clique « Déclarer » est invité à se connecter", funct
     $this->get(route('citizen.declare'))->assertRedirect(route('login'));
 });
 
-test("pas de « Déclarer » pour une autorité ou l'admin (pas de formulaire citoyen)", function (string $state) {
-    $this->actingAs(User::factory()->{$state}()->create())->get('/')
-        ->assertSee('Mon espace')
+test("« Déclarer » mène au formulaire de l'autorité ; jamais pour l'admin", function () {
+    $this->actingAs(User::factory()->authority()->create())->get('/')
+        ->assertSee(route('authority.declare'), false)
         ->assertDontSee(route('citizen.declare'), false);
-})->with(['authority', 'admin']);
+
+    $this->actingAs(User::factory()->admin()->create())->get('/')
+        ->assertSee('Mon espace')
+        ->assertDontSee(route('citizen.declare'), false)
+        ->assertDontSee(route('authority.declare'), false);
+});
 
 test('statistiques : objets déclarés, restitués, citoyens, villes', function () {
     Declaration::factory()->count(2)->lost()->create();

@@ -74,6 +74,15 @@
                 </nav>
 
                 <div class="p-4 border-t border-gray-100 flex-shrink-0">
+                    @if ($user->isAuthority())
+                        <div class="flex items-center gap-3 px-2 py-1.5 mb-3">
+                            <x-avatar :user="$user" class="w-9 h-9 text-xs" />
+                            <span class="min-w-0 flex-1">
+                                <span class="block text-sm font-medium text-gray-700 truncate">{{ $user->name }}</span>
+                                <span class="block text-xs text-indigo-600">Compte officiel</span>
+                            </span>
+                        </div>
+                    @endif
                     @if ($profileRoute)
                         <a href="{{ route($profileRoute) }}" class="group flex items-center gap-3 px-2 py-1.5 mb-3 rounded-xl hover:bg-gray-50 transition-colors">
                             <x-avatar :user="$user" class="w-9 h-9 text-xs" />

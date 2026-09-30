@@ -22,8 +22,9 @@
         ['key' => 'contact', 'route' => 'contact', 'label' => 'Contact', 'icon' => 'mail'],
     ])->filter(fn ($link) => Route::has($link['route']));
 
-    // "Déclarer" : visiteur → connexion (middleware auth), citoyen → son formulaire
-    $canDeclare = ! $user || $user->isCitizen();
+    // "Déclarer" : visiteur → connexion (middleware auth), citoyen ou autorité →
+    // le formulaire de son espace ; jamais pour l'admin
+    $canDeclare = ! $user || ! $user->isAdmin();
 @endphp
 
 <!DOCTYPE html>
@@ -85,7 +86,7 @@
                         </a>
                     @endauth
                     @if ($canDeclare)
-                        <a href="{{ route('citizen.declare') }}"
+                        <a href="{{ space_route('declare') }}"
                            class="px-4 py-2.5 rounded-xl bg-gradient-to-br from-brand-500 to-brand-600 text-white text-sm font-semibold inline-flex items-center gap-2 hover:shadow-lg hover:shadow-brand-500/30 transition">
                             <x-lucide name="plus" class="w-4 h-4" /> Déclarer
                         </a>
@@ -116,7 +117,7 @@
                             <a href="{{ route('login') }}" class="px-4 py-2.5 rounded-xl border border-gray-200 text-gray-700 text-sm font-medium text-center">Se connecter</a>
                         @endauth
                         @if ($canDeclare)
-                            <a href="{{ route('citizen.declare') }}" class="px-4 py-2.5 rounded-xl bg-gradient-to-br from-brand-500 to-brand-600 text-white text-sm font-semibold text-center">Déclarer</a>
+                            <a href="{{ space_route('declare') }}" class="px-4 py-2.5 rounded-xl bg-gradient-to-br from-brand-500 to-brand-600 text-white text-sm font-semibold text-center">Déclarer</a>
                         @endif
                     </div>
                 </div>
@@ -149,8 +150,8 @@
                         <h2 class="font-semibold text-white mb-4">Services</h2>
                         <ul class="space-y-2 text-sm">
                             @if ($canDeclare)
-                                <li><a href="{{ route('citizen.declare', ['type' => 'lost']) }}" class="hover:text-brand-400 transition-colors">Déclarer une perte</a></li>
-                                <li><a href="{{ route('citizen.declare', ['type' => 'found']) }}" class="hover:text-brand-400 transition-colors">Déclarer un objet trouvé</a></li>
+                                <li><a href="{{ space_route('declare', ['type' => 'lost']) }}" class="hover:text-brand-400 transition-colors">Déclarer une perte</a></li>
+                                <li><a href="{{ space_route('declare', ['type' => 'found']) }}" class="hover:text-brand-400 transition-colors">Déclarer un objet trouvé</a></li>
                             @endif
                             @if (Route::has('verify'))
                                 <li><a href="{{ route('verify') }}" class="hover:text-brand-400 transition-colors">Vérifier un numéro</a></li>

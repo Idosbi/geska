@@ -4,6 +4,7 @@ namespace App\Notifications;
 
 use App\Enums\NotifyChannel;
 use App\Models\Restitution;
+use App\Support\Space;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
@@ -35,7 +36,7 @@ class RestitutionStarted extends Notification
         return [
             'title' => "Une restitution a été lancée pour l'objet que vous avez trouvé",
             'message' => "Le propriétaire de « {$lost->title} » pense qu'il s'agit de l'objet que vous avez trouvé. Convenez d'un lieu de remise, puis confirmez la restitution chacun de votre côté.",
-            'link' => route('citizen.found', absolute: false),
+            'link' => Space::route('declarations.show', $this->restitution->found_declaration_id, false, $notifiable),
             'restitution_id' => $this->restitution->id,
         ];
     }
@@ -47,7 +48,7 @@ class RestitutionStarted extends Notification
         return (new MailMessage)
             ->subject('GesKa — '.$data['title'])
             ->line($data['message'])
-            ->action('Voir la restitution', route('citizen.found'))
+            ->action('Voir la restitution', Space::route('declarations.show', $this->restitution->found_declaration_id, for: $notifiable))
             ->salutation("L'équipe GesKa");
     }
 }

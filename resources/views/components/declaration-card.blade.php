@@ -21,7 +21,7 @@
     $isLostRecord = $d->type === DeclarationType::Mine && $d->status === DeclarationStatus::Lost;
 @endphp
 
-<a href="{{ route('citizen.declarations.show', $d) }}" data-declaration="{{ $d->id }}"
+<a href="{{ space_route('declarations.show', $d) }}" data-declaration="{{ $d->id }}"
    class="bg-white rounded-2xl shadow-lg overflow-hidden flex flex-col hover:shadow-xl hover:-translate-y-0.5 transition-all focus:outline-none focus:ring-2 focus:ring-brand-400">
     <div class="relative h-40 bg-gray-100 flex items-center justify-center">
         @if ($photo)
