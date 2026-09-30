@@ -1,14 +1,15 @@
 <?php
 
 use App\Enums\DeclarationType;
+use App\Http\Controllers\Citizen\AccountController;
 use App\Http\Controllers\Citizen\DeclarationController;
 use App\Http\Controllers\Citizen\DeclareController;
 use App\Http\Controllers\Citizen\HistoryController;
 use App\Http\Controllers\Citizen\MessageController;
 use App\Http\Controllers\Citizen\OverviewController;
+use App\Http\Controllers\Citizen\ProfileController;
 use App\Http\Controllers\Citizen\RestitutionController;
 use App\Http\Controllers\NotificationController;
-use App\Http\Controllers\ProfileController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -54,14 +55,26 @@ Route::middleware(['auth', 'role:citizen'])->prefix('citoyen')->name('citizen.')
     Route::get('messages', [MessageController::class, 'index'])->name('messages');
     Route::post('messages/{message}/lu', [MessageController::class, 'markRead'])->name('messages.read');
 
-    // Pages construites aux étapes suivantes : "bientôt disponible" en attendant,
-    // pour que le menu soit déjà entièrement navigable
+    // Mon profil (depuis "Voir mon profil" en bas de la sidebar)
+    Route::get('profil', [ProfileController::class, 'show'])->name('profile');
+    Route::get('profil/modifier', [ProfileController::class, 'edit'])->name('profile.edit');
+    Route::patch('profil', [ProfileController::class, 'update'])->name('profile.update');
+    Route::post('profil/photo', [ProfileController::class, 'updateAvatar'])->name('profile.avatar');
+
+    // Paramètres : page d'accueil des rubriques, puis "Gérer mon compte"
+    Route::view('parametres', 'citizen.settings')->name('settings');
+    Route::get('compte', [AccountController::class, 'show'])->name('account');
+    Route::patch('compte/email', [AccountController::class, 'updateEmail'])->name('account.email');
+    Route::patch('compte/telephone', [AccountController::class, 'updatePhone'])->name('account.phone');
+    Route::patch('compte/notifications', [AccountController::class, 'updateChannel'])->name('account.channel');
+
+    // Pages construites aux étapes suivantes : "bientôt disponible" en attendant
     foreach ([
-        'settings' => ['parametres', 'Paramètres'],
-        'testimonial' => ['mon-avis', 'Mon avis'],
-        'profile' => ['profil', 'Mon profil'],
-    ] as $key => [$uri, $title]) {
-        Route::view($uri, 'citizen.coming-soon', ['active' => $key, 'title' => $title])->name($key);
+        'testimonial' => ['mon-avis', 'Mon avis', 'testimonial'],
+        'help' => ['aide', 'Aide et support', 'settings'],
+        'account-deletion' => ['supprimer-mon-compte', 'Supprimer mon compte', 'settings'],
+    ] as $name => [$uri, $title, $active]) {
+        Route::view($uri, 'citizen.coming-soon', ['active' => $active, 'title' => $title])->name($name);
     }
 });
 
@@ -71,12 +84,6 @@ Route::middleware(['auth', 'role:authority'])->prefix('autorite')->name('authori
 
 Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->group(function () {
     Route::view('/', 'spaces.placeholder', ['space' => 'Administration'])->name('home');
-});
-
-// Profil Breeze provisoire (remplacé par Mon profil / Gérer mon compte de l'espace citoyen)
-Route::middleware('auth')->group(function () {
-    Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
-    Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
 });
 
 require __DIR__.'/auth.php';
