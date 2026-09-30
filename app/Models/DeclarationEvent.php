@@ -33,6 +33,12 @@ class DeclarationEvent extends Model
         ];
     }
 
+    /** Auteur de l'événement (null : système) @return BelongsTo<User, $this> */
+    public function actor(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'actor_id');
+    }
+
     /** @return BelongsTo<Declaration, $this> */
     public function declaration(): BelongsTo
     {
@@ -56,7 +62,13 @@ class DeclarationEvent extends Model
             DeclarationEventType::RegisteredAsMine => "Enregistré dans C'est à moi après avoir été retrouvé",
             DeclarationEventType::MatchFound => 'Correspondance trouvée'.(isset($this->data['with']) ? ' : « '.$this->data['with'].' »' : ''),
             DeclarationEventType::RestitutionStarted => 'Restitution lancée',
-            DeclarationEventType::RestitutionConfirmed => $isViewer ? 'Vous avez confirmé la remise' : "L'autre partie a confirmé la remise",
+            DeclarationEventType::RestitutionConfirmed => match (true) {
+                $isViewer => 'Vous avez confirmé la remise',
+                // L'admin voit qui a confirmé
+                (bool) $viewer?->isAdmin() => 'Remise confirmée par '.($this->actor?->name ?? 'une partie'),
+                default => "L'autre partie a confirmé la remise",
+            },
+            DeclarationEventType::EditedByAdmin => "Modifié par l'équipe GesKa".(empty($this->data['fields']) ? '' : ' ('.implode(', ', $this->data['fields']).')'),
             DeclarationEventType::RestitutionCompleted => 'Restitution terminée',
         };
     }

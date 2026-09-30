@@ -65,6 +65,9 @@ final class SpaceMenu
                 ['title' => null, 'items' => [
                     ['key' => 'overview', 'label' => "Vue d'ensemble", 'icon' => 'layout-dashboard', 'route' => 'admin.home'],
                 ]],
+                ['title' => 'Objets', 'items' => [
+                    ['key' => 'declarations', 'label' => 'Déclarations', 'icon' => 'files', 'route' => 'admin.declarations'],
+                ]],
                 ['title' => 'Modération', 'items' => [
                     ['key' => 'deletions', 'label' => 'Suppressions de compte', 'icon' => 'user-x', 'route' => 'admin.deletions', 'count' => 'deletions'],
                     ['key' => 'testimonials', 'label' => 'Avis', 'icon' => 'star', 'route' => 'admin.testimonials', 'count' => 'testimonials'],

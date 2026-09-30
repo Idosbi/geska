@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\AuthorityController as AdminAuthorityController;
+use App\Http\Controllers\Admin\DeclarationController as AdminDeclarationController;
 use App\Http\Controllers\Admin\DeletionController as AdminDeletionController;
 use App\Http\Controllers\Admin\MessageController as AdminMessageController;
 use App\Http\Controllers\Admin\OverviewController as AdminOverviewController;
@@ -124,6 +125,13 @@ Route::middleware(['auth', 'role:authority'])->prefix('autorite')->name('authori
 // Mini-admin (docs/regles-et-parcours.md, section 14)
 Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->group(function () {
     Route::get('/', AdminOverviewController::class)->name('home');
+
+    // Toutes les déclarations : consulter, corriger, supprimer (avec motif)
+    Route::get('declarations', [AdminDeclarationController::class, 'index'])->name('declarations');
+    Route::get('declarations/{declaration}', [AdminDeclarationController::class, 'show'])->name('declarations.show');
+    Route::get('declarations/{declaration}/modifier', [AdminDeclarationController::class, 'edit'])->name('declarations.edit');
+    Route::patch('declarations/{declaration}', [AdminDeclarationController::class, 'update'])->name('declarations.update');
+    Route::delete('declarations/{declaration}', [AdminDeclarationController::class, 'destroy'])->name('declarations.destroy');
 
     Route::get('suppressions', [AdminDeletionController::class, 'index'])->name('deletions');
     Route::post('suppressions/{user}/valider', [AdminDeletionController::class, 'approve'])->name('deletions.approve');

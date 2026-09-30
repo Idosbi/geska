@@ -36,7 +36,7 @@ test("menu et compteurs de l'admin", function () {
     $html = $this->actingAs($this->admin)->get('/admin')->getContent();
 
     preg_match_all('/data-menu="([a-z]+)"/', $html, $keys);
-    expect($keys[1])->toBe(['overview', 'deletions', 'testimonials', 'messages', 'authorities'])
+    expect($keys[1])->toBe(['overview', 'declarations', 'deletions', 'testimonials', 'messages', 'authorities'])
         ->and($html)->toContain('data-count="deletions">2<')
         ->and($html)->toContain('data-count="messages">1<')
         ->and($html)->toContain('data-count="authorities">1<');

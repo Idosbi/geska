@@ -353,6 +353,18 @@ hero sombre, opaque au défilement.
 Même layout que l'espace citoyen (sidebar : Vue d'ensemble · **Modération** : Suppressions
 de compte, Avis, Messages à l'équipe · **Comptes** : Comptes autorité), `/admin/...`.
 
+- **Vue d'ensemble** : cartes « À traiter », chiffres clés (pertes, objets trouvés,
+  restitutions, taux de pertes résolues, fiches C'est à moi, citoyens), évolution sur 30
+  jours (déclarations, restitutions, inscriptions : un graphique par série), répartition
+  par ville et par catégorie. Comptages réels uniquement.
+- **Déclarations** : toutes (perdues, trouvées, C'est à moi), en tableau ; filtres type,
+  statut, catégorie, ville, recherche (numéro compris) et déclarant (nom, email,
+  téléphone, service) ; page détails (déclarant complet, restitution, historique avec
+  l'auteur de chaque confirmation). **Modifier** : marque, modèle, description, photo,
+  ville, lieu, date selon la catégorie et le type — **jamais le numéro ni le type** ;
+  inscrit dans l'historique (« Modifié par l'équipe GesKa (champs) ») et le déclarant est
+  prévenu. **Supprimer** : motif obligatoire transmis au déclarant ; impossible pendant
+  une restitution en cours.
 - **Suppressions de compte** : demandes en attente, les plus anciennes d'abord. **Valider**
   (compte, déclarations et photos supprimés, email de confirmation) — impossible si un
   blocage est apparu depuis la demande (restitution en cours, objet trouvé non rendu).

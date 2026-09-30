@@ -5,22 +5,27 @@
 
     <x-declarations-table :declarations="$page" />                 listes de l'espace
     <x-declarations-table :declarations="$page" with-declarant />  Parcourir (autorité)
+    <x-declarations-table :declarations="$page" admin />           admin : toutes les déclarations
 --}}
-@props(['declarations', 'withDeclarant' => false])
+@props(['declarations', 'withDeclarant' => false, 'admin' => false])
 
 @use('App\Enums\DeclarationStatus')
 @use('App\Enums\DeclarationType')
 
 @php
     $viewer = auth()->user();
+    // Admin : statut ET déclarant, chaque ligne mène à sa page admin
+    $withDeclarant = $withDeclarant || $admin;
+    $withStatus = ! $withDeclarant || $admin;
+    $withFollow = ! $withDeclarant;
 
     // Ligne d'un objet : lien (page détails, seulement pour ses propres objets), suivi, date
-    $row = function ($d) use ($viewer) {
+    $row = function ($d) use ($viewer, $admin) {
         $restitution = $d->restitution();
         $matchCount = $d->relationLoaded('matches') ? $d->matches->count() : 0;
 
         return [
-            'link' => $d->user_id === $viewer->id ? space_route('declarations.show', $d) : null,
+            'link' => $admin ? route('admin.declarations.show', $d) : ($d->user_id === $viewer->id ? space_route('declarations.show', $d) : null),
             'date' => $d->event_date ?? $d->created_at,
             'follow' => match (true) {
                 $restitution && ! $restitution->isCompleted() => ['Restitution en cours', 'text-amber-600', 'handshake'],
@@ -40,10 +45,15 @@
                 <th class="px-4 py-3">Numéro</th>
                 <th class="px-4 py-3">Lieu</th>
                 <th class="px-4 py-3">Date</th>
-                <th class="px-4 py-3">{{ $withDeclarant ? 'Déclarant' : 'Statut' }}</th>
-                @unless ($withDeclarant)
+                @if ($withStatus)
+                    <th class="px-4 py-3">Statut</th>
+                @endif
+                @if ($withDeclarant)
+                    <th class="px-4 py-3">Déclarant</th>
+                @endif
+                @if ($withFollow)
                     <th class="px-4 py-3">Suivi</th>
-                @endunless
+                @endif
                 <th class="px-2 py-3 w-8"><span class="sr-only">Ouvrir</span></th>
             </tr>
         </thead>
@@ -83,6 +93,11 @@
                         <span class="block truncate max-w-[12rem]">{{ collect([$d->city, $d->location])->filter()->join(' — ') ?: '—' }}</span>
                     </td>
                     <td class="px-4 py-3 text-gray-600 whitespace-nowrap">{{ $date->isoFormat('D MMM YYYY') }}</td>
+                    @if ($withStatus)
+                        <td class="px-4 py-3">
+                            <span class="px-2.5 py-1 rounded-full text-xs font-medium whitespace-nowrap {{ $d->status->badgeClasses() }}">{{ $d->statusLabel() }}</span>
+                        </td>
+                    @endif
                     @if ($withDeclarant)
                         <td class="px-4 py-3" data-declarant>
                             @if ($d->user_id === $viewer->id)
@@ -95,10 +110,8 @@
                                 <a href="mailto:{{ $d->user->email }}" class="block text-xs text-gray-500 hover:text-brand-600 truncate max-w-[12rem]">{{ $d->user->email }}</a>
                             @endif
                         </td>
-                    @else
-                        <td class="px-4 py-3">
-                            <span class="px-2.5 py-1 rounded-full text-xs font-medium whitespace-nowrap {{ $d->status->badgeClasses() }}">{{ $d->statusLabel() }}</span>
-                        </td>
+                    @endif
+                    @if ($withFollow)
                         <td class="px-4 py-3 text-xs">
                             @if ($follow)
                                 <span class="inline-flex items-center gap-1 font-medium {{ $follow[1] }}"><x-lucide :name="$follow[2]" class="w-3.5 h-3.5" /> {{ $follow[0] }}</span>

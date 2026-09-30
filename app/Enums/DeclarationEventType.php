@@ -15,6 +15,7 @@ enum DeclarationEventType: string
     case RestitutionStarted = 'restitution_started';
     case RestitutionConfirmed = 'restitution_confirmed'; // une des deux parties a confirmé la remise
     case RestitutionCompleted = 'restitution_completed';
+    case EditedByAdmin = 'edited_by_admin';              // corrigé par l'équipe GesKa (mini-admin)
 
     public function icon(): string
     {
@@ -27,6 +28,7 @@ enum DeclarationEventType: string
             self::RestitutionStarted => 'handshake',
             self::RestitutionConfirmed => 'check',
             self::RestitutionCompleted => 'party-popper',
+            self::EditedByAdmin => 'pencil',
         };
     }
 }
