@@ -6,3 +6,9 @@
 [x-cloak] {
     display: none !important;
 }
+
+/* Graphiques (admin) : couleur de série par rôle, validée sur fond blanc
+   (méthode dataviz : une seule teinte pour une série de grandeurs) */
+.viz {
+    --series-1: #2a78d6;
+}

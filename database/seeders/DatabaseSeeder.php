@@ -89,11 +89,14 @@ class DatabaseSeeder extends Seeder
         // Signalements officiels et autres citoyens, pour "Parcourir"
         Declaration::factory()->found()->idDocument(IdDocumentType::Passport)->for($police)->create(['is_official' => true]);
         // Pièces saisies par la police de Ouagadougou : de quoi remplir son tableau (pagination à 25)
-        Declaration::factory()->count(30)->found()->idDocument()->for($police)->create([
+        // Dates étalées sur 30 jours : les graphiques de l'admin ont une vraie évolution
+        $lastMonth = fn () => ['created_at' => fake()->dateTimeBetween('-29 days')];
+        Declaration::factory()->count(30)->found()->idDocument()->for($police)->state($lastMonth)->create([
             'is_official' => true, 'city' => 'Ouagadougou', 'location' => 'Commissariat central',
         ]);
-        Declaration::factory()->count(8)->lost()->create();
-        Declaration::factory()->count(4)->found()->create();
+        Declaration::factory()->count(8)->lost()->state($lastMonth)->create();
+        Declaration::factory()->count(4)->found()->state($lastMonth)->create();
+        User::factory()->count(12)->state($lastMonth)->create();
 
         // Premier événement de l'historique de chaque objet, comme à la publication
         Declaration::all()->each(fn (Declaration $d) => $d->recordEvent(DeclarationEventType::Declared, $d->user, $d->placeData()));
