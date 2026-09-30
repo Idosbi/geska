@@ -156,9 +156,12 @@ C'est à moi (owned) ──[« Je l'ai perdu »]──► Objets perdus (searchi
    a une photo et un numéro (pas une pièce d'identité). Sinon la notification « Restitution
    terminée » propose « Enregistrer dans C'est à moi » (formulaire pré-rempli, à compléter),
    qui rattache la perte à la nouvelle fiche.
-6. **Où apparaît l'objet** : une perte close quitte Objets perdus dès que l'objet est dans
-   C'est à moi ; sans fiche (pièce d'identité, restitution pas encore enregistrée), elle
-   y reste avec son badge « Retrouvé » ou « Restitué ».
+6. **Où apparaît l'objet** : la liste Objets perdus ne montre que les pertes **en cours**
+   (recherchées ou en restitution). Une perte close revenue dans C'est à moi n'y apparaît
+   plus ; sans fiche (pièce d'identité, ou objet restitué sans photo ou sans numéro), elle
+   passe dans le bloc repliable **« Pertes clôturées »** en bas de la page, avec son badge
+   « Retrouvé » ou « Restitué ». Pour un téléphone ou un ordinateur, ce bloc et sa page
+   détails proposent « Enregistrer dans C'est à moi » (formulaire pré-rempli).
 7. **Historique de l'objet** : chaque changement (déclaré, correspondance, restitution
    lancée / confirmée / terminée, retrouvé, remis à perdu, enregistré dans C'est à moi)
    est inscrit avec sa date. Une fiche et toutes ses pertes partagent le même historique,

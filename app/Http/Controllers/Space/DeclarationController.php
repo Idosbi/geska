@@ -85,12 +85,15 @@ class DeclarationController extends Controller
             ->latest()
             ->with(['restitutionAsLost.foundDeclaration.user', 'restitutionAsFound.lostDeclaration.user', 'mineDeclaration']);
 
+        // Pertes closes qui ne sont pas revenues dans C'est à moi (pièce d'identité,
+        // objet restitué sans photo ou sans numéro) : bloc "Pertes clôturées" à part
+        $closed = $list === 'lost'
+            ? (clone $query)->whereIn('status', [DeclarationStatus::Found, DeclarationStatus::Returned])->whereNull('mine_declaration_id')->get()
+            : collect();
+
         match ($list) {
-            // Pertes en cours, et pertes closes sans fiche C'est à moi (pièce
-            // d'identité, restitution pas encore enregistrée) pour ne rien perdre de vue
-            'lost' => $query->where(fn (Builder $q) => $q
-                ->whereIn('status', [DeclarationStatus::Searching, DeclarationStatus::InProgress])
-                ->orWhereNull('mine_declaration_id')),
+            // Liste principale : seulement les pertes en cours
+            'lost' => $query->whereIn('status', [DeclarationStatus::Searching, DeclarationStatus::InProgress]),
             'found' => $query->whereIn('status', [DeclarationStatus::Found, DeclarationStatus::InProgress]),
             'returned' => $query->where('status', DeclarationStatus::Returned),
             default => null,
@@ -108,6 +111,7 @@ class DeclarationController extends Controller
         return view('space.declarations.index', [
             'list' => $list,
             'type' => $config['type'],
+            'closed' => $closed,
             'texts' => $config,
             'declarations' => $declarations,
         ]);

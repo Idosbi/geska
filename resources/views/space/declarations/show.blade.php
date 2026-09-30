@@ -23,6 +23,10 @@
     $canMarkFound = $d->type === DeclarationType::Lost && $d->status === DeclarationStatus::Searching;
     $canLoseAgain = $d->type === DeclarationType::Mine && $d->status === DeclarationStatus::Owned;
     $canDelete = $viewer->can('delete', $d);
+    // Perte close (retrouvée ou restituée) d'un téléphone / ordinateur, pas encore dans C'est à moi
+    $canRegisterMine = $viewer->isCitizen() && $d->type === DeclarationType::Lost && ! $d->mine_declaration_id
+        && $d->category !== Category::IdDocument
+        && in_array($d->status, [DeclarationStatus::Found, DeclarationStatus::Returned], true);
 
     // "Je l'ai retrouvé" crée la fiche C'est à moi : photo et numéro demandés s'ils manquent
     $createsRecord = $canMarkFound && ! $d->mine_declaration_id && $d->category !== Category::IdDocument;
@@ -129,7 +133,7 @@
                         @endif
 
                         {{-- Actions permises : en bas des détails, donc avant l'historique sur mobile --}}
-                        @if ($canConfirm || $canMarkFound || $canLoseAgain || $canDelete)
+                        @if ($canConfirm || $canMarkFound || $canLoseAgain || $canDelete || $canRegisterMine)
                             <div class="mt-6 pt-5 border-t border-gray-100 flex flex-col sm:flex-row sm:flex-wrap gap-3" data-actions>
                                 @if ($canConfirm)
                                     <form method="POST" action="{{ space_route('restitutions.confirm', $restitution) }}"
@@ -172,6 +176,13 @@
                                             </button>
                                         </form>
                                     @endif
+                                @endif
+
+                                @if ($canRegisterMine)
+                                    <a href="{{ route('citizen.declare', ['type' => 'mine', 'from_lost' => $d->id]) }}" data-register-mine
+                                       class="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-gradient-to-br from-brand-500 to-brand-600 text-white text-sm font-semibold inline-flex items-center justify-center gap-1.5">
+                                        <x-lucide name="badge-check" class="w-4 h-4" /> Enregistrer dans C'est à moi
+                                    </a>
                                 @endif
 
                                 {{-- Fiche C'est à moi active : déclarer l'objet perdu --}}

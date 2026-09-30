@@ -50,12 +50,18 @@ test('Objets perdus : une perte close quitte la liste quand l\'objet est revenu 
     // Close mais sans fiche (pièce d'identité, restitution pas encore enregistrée) : reste visible
     setStatus(Declaration::factory()->lost()->for($this->citizen)->create(['title' => 'Restitué sans fiche']), DeclarationStatus::Returned);
 
-    $this->actingAs($this->citizen)->get('/citoyen/objets-perdus')
+    $html = $this->actingAs($this->citizen)->get('/citoyen/objets-perdus')
         ->assertSee('Toujours recherché')
         ->assertSee('En restitution')
-        ->assertSee('Restitué sans fiche')
         ->assertDontSee('Retrouvé par moi')
-        ->assertDontSee('Déjà restitué');
+        ->assertDontSee('Déjà restitué')
+        ->getContent();
+
+    // Close sans fiche : pas dans la liste principale, mais dans « Pertes clôturées »
+    [$main, $closed] = explode('data-closed=', $html, 2);
+    expect($main)->not->toContain('Restitué sans fiche')
+        ->and($closed)->toContain('Restitué sans fiche')
+        ->and($closed)->toContain('Pertes clôturées (1)');
 });
 
 test('Objets trouvés / Objets restitués : un objet trouvé passe de l\'un à l\'autre, jamais mes propres pertes', function () {
@@ -163,5 +169,39 @@ describe('suppression', function () {
 
         $this->actingAs($this->citizen)->delete(route('citizen.declarations.destroy', $mine));
         Storage::disk('public')->assertMissing('declarations/partagee.jpg');
+    });
+});
+
+describe('pertes clôturées', function () {
+    test("pièce d'identité restituée : dans « Pertes clôturées », sans proposition C'est à moi", function () {
+        setStatus(Declaration::factory()->lost()->idDocument(IdDocumentType::Passport)->for($this->citizen)->create(), DeclarationStatus::Returned);
+
+        $this->actingAs($this->citizen)->get('/citoyen/objets-perdus')
+            ->assertSee('data-closed="1"', false)
+            ->assertSee('Aucune perte en cours')
+            ->assertDontSee('data-register-mine', false);
+    });
+
+    test("téléphone restitué sans photo : proposé à l'enregistrement, depuis la liste et la page détails", function () {
+        $phone = setStatus(Declaration::factory()->lost()->phone()->for($this->citizen)->create(['photo_path' => null]), DeclarationStatus::Returned);
+        $register = route('citizen.declare', ['type' => 'mine', 'from_lost' => $phone->id]);
+
+        $this->actingAs($this->citizen)->get('/citoyen/objets-perdus')->assertSee($register);
+        $this->actingAs($this->citizen)->get(route('citizen.declarations.show', $phone))
+            ->assertSee($register)
+            ->assertSee("Enregistrer dans C'est à moi", false);
+    });
+
+    test('le compteur Objets perdus ne compte que les pertes en cours', function () {
+        Declaration::factory()->lost()->for($this->citizen)->create();
+        setStatus(Declaration::factory()->lost()->idDocument()->for($this->citizen)->create(), DeclarationStatus::Returned);
+
+        expect($this->actingAs($this->citizen)->get('/citoyen')->getContent())->toContain('data-count="lost">1<');
+    });
+
+    test('aucun bloc quand rien n\'est clôturé', function () {
+        Declaration::factory()->lost()->for($this->citizen)->create();
+
+        $this->actingAs($this->citizen)->get('/citoyen/objets-perdus')->assertDontSee('data-closed', false);
     });
 });

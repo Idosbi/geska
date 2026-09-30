@@ -1,4 +1,9 @@
-{{-- Objets perdus / C'est à moi / Objets trouvés / Objets restitués : cartes, 3 par ligne (2 tablette, 1 mobile) --}}
+{{--
+    Objets perdus / C'est à moi / Objets trouvés / Objets restitués : cartes, 3 par ligne (2 tablette, 1 mobile).
+    Objets perdus : les pertes en cours ; en bas, repliées, les pertes clôturées qui ne sont
+    pas revenues dans C'est à moi (pièce d'identité, objet restitué sans photo ou numéro).
+--}}
+@use('App\Enums\Category')
 <x-space-layout :title="$texts['title']" :active="$list">
     <div class="flex items-center justify-between mb-6 flex-wrap gap-4">
         <p class="text-gray-500">{{ $texts['intro'] }}</p>
@@ -23,4 +28,30 @@
             </div>
         @endforelse
     </div>
+
+    @if ($closed->isNotEmpty())
+        <details class="group mt-10" data-closed="{{ $closed->count() }}">
+            <summary class="cursor-pointer list-none inline-flex items-center gap-2 text-sm font-semibold text-gray-600 hover:text-gray-800">
+                <x-lucide name="chevron-right" class="w-4 h-4 transition-transform group-open:rotate-90" />
+                Pertes clôturées ({{ $closed->count() }})
+            </summary>
+            <p class="text-sm text-gray-500 mt-2 mb-6">
+                Objets retrouvés ou restitués qui ne sont pas dans C'est à moi : pièces d'identité, ou objets à compléter (photo, numéro) pour les y enregistrer.
+            </p>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                @foreach ($closed as $declaration)
+                    <div class="flex flex-col gap-2">
+                        <x-declaration-card :declaration="$declaration" />
+                        {{-- Téléphone / ordinateur d'un citoyen : peut encore rejoindre C'est à moi --}}
+                        @if (auth()->user()->isCitizen() && $declaration->category !== Category::IdDocument)
+                            <a href="{{ route('citizen.declare', ['type' => 'mine', 'from_lost' => $declaration->id]) }}" data-register-mine
+                               class="text-center py-2.5 rounded-xl border border-brand-200 bg-brand-50 text-brand-700 text-sm font-semibold hover:bg-brand-100">
+                                Enregistrer dans C'est à moi
+                            </a>
+                        @endif
+                    </div>
+                @endforeach
+            </div>
+        </details>
+    @endif
 </x-space-layout>
