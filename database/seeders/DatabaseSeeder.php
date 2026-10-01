@@ -74,7 +74,7 @@ class DatabaseSeeder extends Seeder
         ]);
 
         // Un autre citoyen a trouvé l'iPhone d'Awa (même IMEI) : correspondance
-        // visible sur sa carte, pour essayer la restitution à double validation
+        // visible sur sa carte, pour essayer la restitution (confirmée par Awa seule)
         // (le trouveur se connecte avec trouveur@geska.test / password)
         $finder = User::factory()->create([
             'first_name' => 'Issa', 'last_name' => 'Sawadogo', 'city' => 'Ouagadougou',
@@ -106,7 +106,7 @@ class DatabaseSeeder extends Seeder
 
         Testimonial::factory()->count(3)->create();
 
-        // Restitution bloquée depuis 20 jours (le trouveur n'a jamais confirmé) : à traiter par l'admin
+        // Restitution bloquée depuis 20 jours (le propriétaire n'a jamais confirmé avoir récupéré son objet) : à traiter par l'admin
         $staleLoss = Declaration::factory()->lost()->phone()->create(['status' => DeclarationStatus::InProgress, 'identifier' => '359876543210987']);
         $staleFound = Declaration::factory()->found()->phone()->create(['status' => DeclarationStatus::InProgress, 'identifier' => '359876543210987']);
         (new Restitution)->forceFill([
@@ -114,7 +114,6 @@ class DatabaseSeeder extends Seeder
             'found_declaration_id' => $staleFound->id,
             'initiated_by' => $staleLoss->user_id,
             'status' => RestitutionStatus::Pending,
-            'lost_confirmed_at' => now()->subDays(19),
             'created_at' => now()->subDays(20),
         ])->save();
 

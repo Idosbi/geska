@@ -101,13 +101,16 @@ describe('restitution avec un citoyen', function () {
             fn ($n) => $n->toArray($this->authority)['link'] === route('authority.declarations.show', $this->seized, absolute: false));
     });
 
-    test('les deux confirment, depuis leur espace respectif', function () {
+    test("seul le citoyen propriétaire confirme : l'autorité qui a saisi la pièce n'a rien à confirmer", function () {
         $this->actingAs($this->citizen)->post(route('citizen.matches.claim', [$this->loss, $this->seized]));
         $restitution = Restitution::sole();
 
-        $this->actingAs($this->citizen)->post(route('citizen.restitutions.confirm', $restitution));
         $this->actingAs($this->authority)->post(route('authority.restitutions.confirm', $restitution))
-            ->assertSessionHas('status', 'Restitution confirmée par les deux parties !');
+            ->assertSessionHasErrors(['restitution' => "C'est le propriétaire de l'objet qui confirme l'avoir récupéré."]);
+        expect($this->seized->fresh()->status)->toBe(DeclarationStatus::InProgress);
+
+        $this->actingAs($this->citizen)->post(route('citizen.restitutions.confirm', $restitution))
+            ->assertSessionHas('status', 'Restitution terminée : vous avez confirmé avoir récupéré votre objet.');
 
         expect($this->seized->fresh()->status)->toBe(DeclarationStatus::Returned);
         Notification::assertSentTo($this->authority, RestitutionCompleted::class,

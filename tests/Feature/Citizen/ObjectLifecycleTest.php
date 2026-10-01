@@ -265,7 +265,7 @@ describe("Je l'ai retrouvé quand quelqu'un l'a déclaré trouvé", function () 
             ->assertSee('data-recover-self', false);
     });
 
-    test('« Oui » : la restitution est lancée, l\'objet attend les deux confirmations', function () {
+    test('« Oui » : la restitution est lancée, l\'objet attend la confirmation du propriétaire', function () {
         $loss = Declaration::factory()->lost()->phone()->for($this->owner)->create(['title' => 'Tecno Spark', 'identifier' => null]);
         $found = Declaration::factory()->found()->phone()->create(['title' => 'Tecno Spark 10', 'identifier' => null]);
 

@@ -65,7 +65,7 @@ class DeclarationEvent extends Model
             DeclarationEventType::RestitutionConfirmed => match (true) {
                 $isViewer => 'Vous avez confirmé avoir récupéré votre objet',
                 // L'admin voit qui a confirmé
-                (bool) $viewer?->isAdmin() => 'Remise confirmée par '.($this->actor?->name ?? 'une partie'),
+                (bool) $viewer?->isAdmin() => 'Remise confirmée par '.($this->actor?->name ?? 'le propriétaire'),
                 default => 'Le propriétaire a confirmé avoir récupéré son objet',
             },
             DeclarationEventType::EditedByAdmin => "Modifié par l'équipe GesKa".(empty($this->data['fields']) ? '' : ' ('.implode(', ', $this->data['fields']).')'),

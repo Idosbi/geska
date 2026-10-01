@@ -13,7 +13,7 @@ enum DeclarationEventType: string
     case RegisteredAsMine = 'registered_as_mine';        // enregistré dans C'est à moi après avoir été retrouvé
     case MatchFound = 'match_found';                     // correspondance trouvée
     case RestitutionStarted = 'restitution_started';
-    case RestitutionConfirmed = 'restitution_confirmed'; // une des deux parties a confirmé la remise
+    case RestitutionConfirmed = 'restitution_confirmed'; // le propriétaire a confirmé avoir récupéré son objet
     case RestitutionCompleted = 'restitution_completed';
     case EditedByAdmin = 'edited_by_admin';              // corrigé par l'équipe GesKa (mini-admin)
     case RestitutionCancelled = 'restitution_cancelled'; // restitution bloquée annulée par l'équipe

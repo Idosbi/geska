@@ -11,7 +11,7 @@ use App\Notifications\RestitutionStarted;
 use Illuminate\Support\Facades\Notification;
 
 /*
-| Correspondances, restitution à double validation, retrouvé / remis en recherche :
+| Correspondances, restitution confirmée par le seul propriétaire, retrouvé / remis en recherche :
 | docs/regles-et-parcours.md, sections 5 à 9.
 */
 
@@ -28,7 +28,6 @@ function completeRestitution(): void
     claim();
     $restitution = Restitution::sole();
     test()->actingAs(test()->owner)->post(route('citizen.restitutions.confirm', $restitution));
-    test()->actingAs(test()->finder)->post(route('citizen.restitutions.confirm', $restitution));
 }
 
 function claim()
@@ -73,7 +72,7 @@ describe('correspondances', function () {
     });
 });
 
-describe('restitution à double validation', function () {
+describe('restitution confirmée par le propriétaire', function () {
     test('"C\'est mon objet" lance la restitution et prévient le trouveur', function () {
         claim()->assertSessionHasNoErrors();
 
@@ -104,29 +103,43 @@ describe('restitution à double validation', function () {
         $this->actingAs($this->owner)->get('/citoyen/objets-perdus')->assertDontSee('issa@example.com');
     });
 
-    test('une seule confirmation ne suffit pas', function () {
+    test('le trouveur ne peut pas confirmer : la restitution reste en cours', function () {
         claim();
         $restitution = Restitution::sole();
 
-        $this->actingAs($this->owner)->post(route('citizen.restitutions.confirm', $restitution))
-            ->assertSessionHas('status', "Confirmé — en attente de la confirmation de l'autre partie.");
+        $this->actingAs($this->finder)->post(route('citizen.restitutions.confirm', $restitution))
+            ->assertSessionHasErrors(['restitution' => "C'est le propriétaire de l'objet qui confirme l'avoir récupéré."]);
 
         expect($restitution->fresh()->status)->toBe(RestitutionStatus::Pending)
-            ->and($this->lost->fresh()->status)->toBe(DeclarationStatus::InProgress);
+            ->and($restitution->fresh()->found_confirmed_at)->toBeNull()
+            ->and($this->lost->fresh()->status)->toBe(DeclarationStatus::InProgress)
+            ->and($this->found->fresh()->status)->toBe(DeclarationStatus::InProgress);
+        Notification::assertNotSentTo($this->owner, RestitutionCompleted::class);
     });
 
-    test('les deux confirmations terminent la restitution et réactivent la fiche C\'est à moi', function () {
+    test('le trouveur ne voit aucun bouton de confirmation', function () {
+        claim();
+
+        $this->actingAs($this->finder)->get(route('citizen.declarations.show', $this->found))
+            ->assertDontSee('data-confirm-restitution', false)
+            ->assertSee("Vous n'avez rien à confirmer");
+        $this->actingAs($this->owner)->get(route('citizen.declarations.show', $this->lost))
+            ->assertSee('data-confirm-restitution', false);
+    });
+
+    test('la confirmation du propriétaire termine la restitution et réactive la fiche C\'est à moi', function () {
         $record = Declaration::factory()->mine()->phone()->for($this->owner)->create(['identifier' => '356938035643809']);
         $record->forceFill(['status' => DeclarationStatus::Lost])->save();
         $this->lost->mineDeclaration()->associate($record)->save();
         claim();
         $restitution = Restitution::sole();
 
-        $this->actingAs($this->owner)->post(route('citizen.restitutions.confirm', $restitution));
-        $this->actingAs($this->finder)->post(route('citizen.restitutions.confirm', $restitution))
-            ->assertSessionHas('status', 'Restitution confirmée par les deux parties !');
+        $this->actingAs($this->owner)->post(route('citizen.restitutions.confirm', $restitution))
+            ->assertSessionHas('status', 'Restitution terminée : vous avez confirmé avoir récupéré votre objet.');
 
         expect($restitution->fresh()->status)->toBe(RestitutionStatus::Completed)
+            ->and($restitution->fresh()->lost_confirmed_at)->not->toBeNull()
+            ->and($restitution->fresh()->found_confirmed_at)->toBeNull()
             ->and($this->lost->fresh()->status)->toBe(DeclarationStatus::Returned)
             ->and($this->found->fresh()->status)->toBe(DeclarationStatus::Returned)
             ->and($record->fresh()->status)->toBe(DeclarationStatus::Owned);
@@ -186,7 +199,7 @@ describe('restitution à double validation', function () {
         completeRestitution();
 
         $this->actingAs($this->owner)->get(route('citizen.declarations.show', $this->lost))->assertSeeInOrder([
-            'Restitution lancée', 'Vous avez confirmé la remise', 'Restitution terminée',
+            'Restitution lancée', 'Vous avez confirmé avoir récupéré votre objet', 'Restitution terminée',
         ]);
     });
 });

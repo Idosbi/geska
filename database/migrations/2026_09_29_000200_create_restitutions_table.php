@@ -7,8 +7,9 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration
 {
     /**
-     * Restitution à double validation (docs/regles-et-parcours.md, section 7) :
-     * terminée uniquement quand les deux parties ont confirmé la remise.
+     * Restitution (docs/regles-et-parcours.md, section 7) : terminée dès que le
+     * propriétaire de la perte confirme avoir récupéré son objet. À l'origine il
+     * fallait les deux confirmations : `found_confirmed_at` ne sert plus.
      * Correspondances écartées : "Ce n'est pas mon objet".
      */
     public function up(): void

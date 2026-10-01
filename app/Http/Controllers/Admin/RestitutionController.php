@@ -12,10 +12,10 @@ use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 /**
- * Restitutions bloquées (docs/regles-et-parcours.md, section 14) : si une
- * partie ne confirme jamais la remise, l'autre reste bloquée. L'admin annule
- * la restitution ou la clôture à la place de la partie absente, avec un motif
- * transmis aux deux parties.
+ * Restitutions bloquées (docs/regles-et-parcours.md, section 14) : si le
+ * propriétaire ne confirme jamais avoir récupéré son objet, le trouveur reste
+ * bloqué. L'admin annule la restitution ou la clôture à la place du
+ * propriétaire, avec un motif transmis aux deux parties.
  */
 class RestitutionController extends Controller
 {

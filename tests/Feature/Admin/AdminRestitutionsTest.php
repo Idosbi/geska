@@ -22,7 +22,7 @@ beforeEach(function () {
     $this->finder = User::factory()->create();
 });
 
-/** Restitution en attente lancée il y a $days jours ; le propriétaire a confirmé, pas le trouveur */
+/** Restitution en attente lancée il y a $days jours ; le propriétaire n'a pas encore confirmé */
 function pendingRestitution(int $days, array $lostAttributes = []): Restitution
 {
     $lost = Declaration::factory()->lost()->phone()->for(test()->owner)->create(['status' => DeclarationStatus::InProgress, 'identifier' => '356938035643809', ...$lostAttributes]);
@@ -34,7 +34,6 @@ function pendingRestitution(int $days, array $lostAttributes = []): Restitution
         'found_declaration_id' => $found->id,
         'initiated_by' => test()->owner->id,
         'status' => RestitutionStatus::Pending,
-        'lost_confirmed_at' => now()->subDays($days - 1),
         'created_at' => now()->subDays($days),
     ])->save();
 
