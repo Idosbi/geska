@@ -12,6 +12,8 @@ use Database\Factories\DeclarationFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Prunable;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -32,6 +34,10 @@ class Declaration extends Model
 {
     /** @use HasFactory<DeclarationFactory> */
     use HasFactory;
+
+    // Supprimée par l'équipe : à la corbeille (restaurable), puis effacée pour de bon
+    // après `geska.trash_days` jours. Son auteur, lui, la supprime définitivement.
+    use Prunable, SoftDeletes;
 
     /**
      * `user_id`, `status`, `is_official` et `mine_declaration_id` ne sont
@@ -85,13 +91,38 @@ class Declaration extends Model
             }
         });
 
-        // Photo supprimée du disque seulement si plus aucune déclaration ne
-        // l'utilise (une perte déclarée depuis "C'est à moi" reprend la photo de la fiche)
-        static::deleted(function (Declaration $declaration) {
-            if ($declaration->photo_path && ! static::where('photo_path', $declaration->photo_path)->exists()) {
+        // Photo supprimée du disque à la suppression définitive, et seulement si plus
+        // aucune déclaration ne l'utilise, corbeille comprise (une perte déclarée
+        // depuis "C'est à moi" reprend la photo de la fiche)
+        static::forceDeleted(function (Declaration $declaration) {
+            if ($declaration->photo_path && ! static::withTrashed()->where('photo_path', $declaration->photo_path)->exists()) {
                 Storage::disk('public')->delete($declaration->photo_path);
             }
         });
+    }
+
+    /**
+     * Déclarations à la corbeille depuis plus de `geska.trash_days` jours :
+     * effacées pour de bon par `php artisan model:prune` (routes/console.php).
+     *
+     * @return Builder<Declaration>
+     */
+    public function prunable(): Builder
+    {
+        return static::onlyTrashed()->where('deleted_at', '<=', now()->subDays(config('geska.trash_days')));
+    }
+
+    /**
+     * Ce numéro est-il déjà enregistré dans "C'est à moi" par un autre compte ?
+     * Un objet n'a qu'un propriétaire : le second enregistrement est refusé.
+     */
+    public static function registeredByAnother(Category $category, string $identifier, User $user): bool
+    {
+        return static::ofType(DeclarationType::Mine)
+            ->where('category', $category)
+            ->where('identifier', Identifier::normalize($category, $identifier))
+            ->where('user_id', '!=', $user->id)
+            ->exists();
     }
 
     /** Titre d'un téléphone / ordinateur : marque + modèle ("Apple iPhone 14 Pro") */

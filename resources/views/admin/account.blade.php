@@ -1,6 +1,6 @@
 {{--
     Admin : mon compte (docs/regles-et-parcours.md, section 14) — email de connexion
-    (mot de passe exigé) et mot de passe. Pas de téléphone ni de canal de notification :
+    (mot de passe exigé), mot de passe et double authentification. Pas de téléphone ni de canal de notification :
     l'admin se connecte par email et ne reçoit pas de notifications d'objets.
 --}}
 <x-space-layout title="Mon compte" active="account">
@@ -15,5 +15,6 @@
 
         <x-account.email-form :action="route('admin.account.email')" :email="auth()->user()->email" />
         <x-account.password-form />
+        <x-account.two-factor-form />
     </div>
 </x-space-layout>

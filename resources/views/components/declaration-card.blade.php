@@ -17,7 +17,8 @@
     $restitution = $d->restitution();
     $matchCount = $d->relationLoaded('matches') ? $d->matches->count() : 0;
     $inRestitution = $restitution && ! $restitution->isCompleted();
-    $awaitsMe = $inRestitution && ! $restitution->confirmedBy($d);
+    // Seul le propriétaire de la perte confirme avoir récupéré son objet
+    $awaitsMe = $inRestitution && $d->type === DeclarationType::Lost;
     $isLostRecord = $d->type === DeclarationType::Mine && $d->status === DeclarationStatus::Lost;
 @endphp
 
@@ -73,11 +74,11 @@
             </p>
         @endif
 
-        {{-- Restitution en cours : chaque partie confirme la remise (section 7) --}}
+        {{-- Restitution en cours : le propriétaire confirme avoir récupéré son objet (section 7) --}}
         @if ($inRestitution)
-            <p @class(['text-xs mt-3 flex items-start gap-1', 'text-amber-600' => $awaitsMe, 'text-green-600' => ! $awaitsMe])>
-                <x-lucide :name="$awaitsMe ? 'clock' : 'circle-check'" class="w-3.5 h-3.5 mt-px flex-shrink-0" />
-                {{ $awaitsMe ? 'Restitution en cours : confirmez la remise une fois faite' : "Vous avez confirmé — en attente de l'autre partie" }}
+            <p class="text-xs mt-3 flex items-start gap-1 text-amber-600">
+                <x-lucide name="clock" class="w-3.5 h-3.5 mt-px flex-shrink-0" />
+                {{ $awaitsMe ? 'Restitution en cours : confirmez dès que vous avez récupéré votre objet' : 'Restitution en cours : le propriétaire confirmera avoir récupéré son objet' }}
             </p>
         @endif
     </div>

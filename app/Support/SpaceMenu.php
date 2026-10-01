@@ -6,6 +6,7 @@ use App\Enums\DeclarationStatus;
 use App\Enums\DeclarationType;
 use App\Enums\Role;
 use App\Models\ContactMessage;
+use App\Models\Declaration;
 use App\Models\Restitution;
 use App\Models\Testimonial;
 use App\Models\User;
@@ -69,17 +70,23 @@ final class SpaceMenu
                 ['title' => 'Objets', 'items' => [
                     ['key' => 'declarations', 'label' => 'Déclarations', 'icon' => 'files', 'route' => 'admin.declarations'],
                     ['key' => 'restitutions', 'label' => 'Restitutions bloquées', 'icon' => 'handshake', 'route' => 'admin.restitutions', 'count' => 'restitutions'],
+                    ['key' => 'duplicates', 'label' => 'Numéros en double', 'icon' => 'copy', 'route' => 'admin.duplicates', 'count' => 'duplicates'],
+                    ['key' => 'trash', 'label' => 'Corbeille', 'icon' => 'trash-2', 'route' => 'admin.trash', 'count' => 'trash'],
                 ]],
                 ['title' => 'Modération', 'items' => [
                     ['key' => 'deletions', 'label' => 'Suppressions de compte', 'icon' => 'user-x', 'route' => 'admin.deletions', 'count' => 'deletions'],
+                    ['key' => 'reports', 'label' => 'Messages signalés', 'icon' => 'flag', 'route' => 'admin.reports', 'count' => 'reports'],
                     ['key' => 'testimonials', 'label' => 'Avis', 'icon' => 'star', 'route' => 'admin.testimonials', 'count' => 'testimonials'],
                     ['key' => 'messages', 'label' => "Messages à l'équipe", 'icon' => 'inbox', 'route' => 'admin.messages', 'count' => 'messages'],
                 ]],
                 ['title' => 'Comptes', 'items' => [
                     ['key' => 'users', 'label' => 'Utilisateurs', 'icon' => 'users', 'route' => 'admin.users'],
                     ['key' => 'authorities', 'label' => 'Comptes autorité', 'icon' => 'shield-check', 'route' => 'admin.authorities', 'count' => 'authorities'],
+                    ['key' => 'administrators', 'label' => 'Administrateurs', 'icon' => 'lock-keyhole', 'route' => 'admin.administrators'],
                 ]],
-                ['title' => null, 'items' => [
+                ['title' => 'Administration', 'items' => [
+                    ['key' => 'log', 'label' => 'Journal des actions', 'icon' => 'scroll-text', 'route' => 'admin.log'],
+                    ['key' => 'settings', 'label' => 'Réglages', 'icon' => 'sliders-horizontal', 'route' => 'admin.settings'],
                     ['key' => 'account', 'label' => 'Mon compte', 'icon' => 'user-cog', 'route' => 'admin.account'],
                 ]],
             ],
@@ -121,11 +128,16 @@ final class SpaceMenu
      * Compteurs du mini-admin : demandes de suppression en attente, avis
      * publiés, messages à l'équipe non lus, comptes autorité.
      *
-     * @return array{restitutions: int, deletions: int, testimonials: int, messages: int, authorities: int}
+     * Plus : numéros enregistrés par plusieurs comptes, corbeille, messages signalés.
+     *
+     * @return array{restitutions: int, deletions: int, testimonials: int, messages: int, authorities: int, duplicates: int, trash: int, reports: int}
      */
     public static function adminCounts(): array
     {
         return [
+            'duplicates' => DuplicateIdentifiers::count(),
+            'trash' => Declaration::onlyTrashed()->count(),
+            'reports' => ContactMessage::pendingReport()->count(),
             'restitutions' => Restitution::stale()->count(),
             'deletions' => User::whereNotNull('deletion_requested_at')->count(),
             'testimonials' => Testimonial::published()->count(),

@@ -3,6 +3,21 @@
 
 <x-space-layout title="Aide et support" active="help">
     <div class="max-w-2xl space-y-6">
+        {{-- Présentation de bienvenue (citoyen) : à revoir quand on veut --}}
+        @if (auth()->user()->isCitizen())
+            <a href="{{ route('citizen.home', ['presentation' => 1]) }}" data-replay-onboarding
+               class="bg-white rounded-2xl shadow-lg p-5 flex items-center gap-4 hover:shadow-xl transition-shadow">
+                <span class="w-12 h-12 rounded-xl bg-brand-100 text-brand-600 flex items-center justify-center flex-shrink-0">
+                    <x-lucide name="sparkles" class="w-6 h-6" />
+                </span>
+                <span class="flex-1 min-w-0">
+                    <span class="block font-semibold text-gray-800">Revoir la présentation</span>
+                    <span class="block text-sm text-gray-500">Déclarer une perte, enregistrer un objet, restituer : GesKa en trois étapes.</span>
+                </span>
+                <x-lucide name="arrow-right" class="w-5 h-5 text-gray-400 flex-shrink-0" />
+            </a>
+        @endif
+
         <section class="bg-white rounded-2xl shadow-lg p-6 md:p-8">
             <h2 class="text-lg font-bold text-gray-800 mb-4">Questions fréquentes</h2>
             <div class="divide-y divide-gray-100">

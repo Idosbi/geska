@@ -19,7 +19,8 @@
     $inRestitution = $restitution && ! $restitution->isCompleted();
 
     // Actions possibles
-    $canConfirm = $inRestitution && ! $restitution->confirmedBy($d);
+    // Seul le propriétaire de la perte confirme : sa déclaration termine la restitution (section 7)
+    $canConfirm = $inRestitution && $d->type === DeclarationType::Lost;
     $canMarkFound = $d->type === DeclarationType::Lost && $d->status === DeclarationStatus::Searching;
     $canLoseAgain = $d->type === DeclarationType::Mine && $d->status === DeclarationStatus::Owned;
     $canDelete = $viewer->can('delete', $d);
@@ -34,8 +35,8 @@
     $needsPhoto = $createsRecord && ! $d->photo_path;
 
     // Un objet trouvé correspond : "Je l'ai retrouvé" demande d'abord si c'est la
-    // personne qui l'a trouvé qui l'a rendu. Même numéro = forcément le même objet :
-    // la restitution à double validation est alors imposée (section 5).
+    // personne qui l'a trouvé qui l'a rendu : si oui, la restitution est terminée
+    // tout de suite. Même numéro = forcément le même objet (section 5).
     $recoverViaFinder = $canMarkFound && $matches->isNotEmpty();
     $exactMatch = $recoverViaFinder && $d->identifier ? $matches->firstWhere('identifier', $d->identifier) : null;
 
@@ -49,7 +50,7 @@
 @endphp
 
 <x-space-layout :title="$d->title" :active="$list">
-    <div x-data="{ recoverOpen: false, foundOpen: @js($reopenFound), lostOpen: @js($reopenLost) }" class="max-w-6xl" data-details="{{ $d->id }}">
+    <div x-data="{ recoverOpen: false, confirmOpen: false, foundOpen: @js($reopenFound), lostOpen: @js($reopenLost) }" class="max-w-6xl" data-details="{{ $d->id }}">
         <a href="{{ space_route($list) }}" class="inline-flex items-center gap-1 text-sm text-gray-500 hover:text-gray-700 mb-6">
             <x-lucide name="chevron-left" class="w-4 h-4" /> {{ $listTitle }}
         </a>
@@ -132,22 +133,40 @@
                             <p class="text-sm text-gray-600 whitespace-pre-line">{{ $d->description }}</p>
                         @endif
 
+                        {{-- Vérifications du numéro par d'autres personnes : l'objet circule-t-il ? (section 8) --}}
+                        @if ($verifications['last_at'])
+                            @php $circulating = $d->type === DeclarationType::Lost && $verifications['week'] > 0; @endphp
+                            <div @class(['mt-5 rounded-xl border px-4 py-3 text-sm flex items-start gap-3',
+                                         'bg-red-50 border-red-100 text-red-800' => $circulating,
+                                         'bg-gray-50 border-gray-100 text-gray-600' => ! $circulating])
+                                 data-verifications="{{ $verifications['week'] }}">
+                                <x-lucide name="eye" class="w-4 h-4 mt-0.5 flex-shrink-0" />
+                                <div>
+                                    <p class="font-semibold">
+                                        @if ($verifications['week'])
+                                            Numéro vérifié {{ $verifications['week'] }} fois ces 7 derniers jours
+                                        @else
+                                            Aucune vérification ces 7 derniers jours
+                                        @endif
+                                    </p>
+                                    <p class="text-xs mt-0.5 opacity-80">
+                                        Dernière vérification le {{ $verifications['last_at']->isoFormat('D MMMM YYYY [à] HH[h]mm') }}{{ $verifications['last_city'] ? ', depuis '.$verifications['last_city'] : '' }}.
+                                        @if ($circulating)
+                                            Quelqu'un l'a peut-être en main ou se le voit proposer à la vente.
+                                        @endif
+                                    </p>
+                                </div>
+                            </div>
+                        @endif
+
                         {{-- Actions permises : en bas des détails, donc avant l'historique sur mobile --}}
                         @if ($canConfirm || $canMarkFound || $canLoseAgain || $canDelete || $canRegisterMine)
                             <div class="mt-6 pt-5 border-t border-gray-100 flex flex-col sm:flex-row sm:flex-wrap gap-3" data-actions>
                                 @if ($canConfirm)
-                                    <form method="POST" action="{{ space_route('restitutions.confirm', $restitution) }}"
-                                          @submit.prevent="$store.confirm.submit($el, {
-                                              title: 'Confirmer la remise de cet objet ?',
-                                              message: 'Confirmez uniquement si l\'objet a bien été remis en main propre. Dès que les deux parties ont confirmé, la restitution est close définitivement.',
-                                              subject: @js($d->confirmSubject()),
-                                              confirmLabel: 'Oui, remis en main propre',
-                                          })">
-                                        @csrf
-                                        <button type="submit" class="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-gradient-to-br from-brand-500 to-brand-600 text-white text-sm font-semibold inline-flex items-center justify-center gap-1.5">
-                                            <x-lucide name="check-check" class="w-4 h-4" /> Confirmer la remise
-                                        </button>
-                                    </form>
+                                    {{-- Ouvre la fenêtre de confirmation, où l'on peut laisser un mot à la personne qui l'a trouvé --}}
+                                    <button type="button" @click="confirmOpen = true" data-confirm-restitution class="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-gradient-to-br from-brand-500 to-brand-600 text-white text-sm font-semibold inline-flex items-center justify-center gap-1.5">
+                                        <x-lucide name="check-check" class="w-4 h-4" /> J'ai récupéré mon objet
+                                    </button>
                                 @endif
 
                                 {{-- Perte recherchée : je l'ai retrouvée (moi-même, ou rendue par la personne qui l'a trouvée) --}}
@@ -231,18 +250,15 @@
                         </a>
                     @endif
 
-                    {{-- Restitution en cours : confirmations et coordonnées de l'autre partie (sections 7 et 9) --}}
+                    {{-- Restitution en cours : coordonnées de l'autre partie ; seul le propriétaire confirme (sections 7 et 9) --}}
                     @if ($inRestitution)
-                        @php
-                            $otherConfirmed = $restitution->confirmedBy($restitution->otherSide($d));
-                            $contact = $restitution->contactFor($d);
-                        @endphp
+                        @php $contact = $restitution->contactFor($d); @endphp
                         <section class="rounded-2xl border border-amber-100 bg-amber-50 p-5 text-sm space-y-3">
                             <p class="font-semibold text-amber-800 flex items-center gap-2"><x-lucide name="handshake" class="w-4 h-4" /> Restitution en cours</p>
                             <p class="text-amber-700">
-                                {{ ! $canConfirm
-                                    ? "Vous avez confirmé — en attente de l'autre partie"
-                                    : ($otherConfirmed ? "L'autre partie a confirmé : confirmez à votre tour une fois l'objet remis" : "Confirmez la remise une fois l'objet rendu en main propre") }}
+                                {{ $canConfirm
+                                    ? "Convenez d'une remise en main propre, puis cliquez sur « J'ai récupéré mon objet »."
+                                    : "Convenez d'une remise en main propre. Vous n'avez rien à confirmer : le propriétaire le fera dès qu'il aura récupéré son objet." }}
                             </p>
                             <div class="bg-white rounded-xl p-4 space-y-2">
                                 <p class="text-xs font-semibold text-gray-400 uppercase tracking-wide">
@@ -323,7 +339,7 @@
                         </div>
                         <p class="mt-4 text-xs text-amber-700 bg-amber-50 border border-amber-100 rounded-xl p-3 flex items-start gap-2">
                             <x-lucide name="shield-alert" class="w-4 h-4 flex-shrink-0" />
-                            <span>Par sécurité, la restitution ne sera terminée que lorsque vous l'aurez <strong>chacun confirmée</strong> après la remise en main propre.</span>
+                            <span>Après « C'est mon objet », vous recevez les coordonnées de la personne qui l'a trouvé. La restitution sera terminée dès que <strong>vous</strong> confirmerez l'avoir récupéré.</span>
                         </p>
                     </section>
                 @endif
@@ -349,6 +365,38 @@
                 </section>
         </div>
 
+        {{-- Fenêtre « J'ai récupéré mon objet » : confirmation du propriétaire, avec un mot facultatif pour la personne qui l'a trouvé --}}
+        @if ($canConfirm)
+            <div x-show="confirmOpen" x-transition.opacity style="display: none" @keydown.escape.window="confirmOpen = false"
+                 class="fixed inset-0 z-[80] flex items-center justify-center p-4 bg-gray-900/60" @click.self="confirmOpen = false" role="dialog" aria-modal="true">
+                <form method="POST" action="{{ space_route('restitutions.confirm', $restitution) }}" class="bg-white rounded-2xl shadow-2xl max-w-md w-full max-h-[90vh] overflow-y-auto" data-confirm-window>
+                    @csrf
+                    <div class="p-6 border-b border-gray-100">
+                        <h3 class="text-lg font-bold text-gray-800">Vous avez récupéré cet objet ?</h3>
+                        <p class="text-sm text-gray-500 mt-1">Confirmez uniquement s'il vous a bien été remis en main propre : la restitution sera terminée tout de suite, définitivement.</p>
+                    </div>
+                    <div class="p-6 space-y-4">
+                        <div class="bg-gray-50 border border-gray-100 rounded-xl px-4 py-3">
+                            <p class="font-semibold text-gray-800 truncate">{{ $d->title }}</p>
+                            @if ($d->identifier)
+                                <p class="text-sm text-gray-500 mt-0.5">{{ $d->identifierLabel() }} : <span class="font-mono font-bold text-gray-800">{{ $d->identifier }}</span></p>
+                            @endif
+                        </div>
+                        <div>
+                            <x-input-label for="restitution_message" :value="'Un mot pour '.$restitution->contactFor($d)['name'].' ? (facultatif)'" />
+                            <textarea id="restitution_message" name="message" rows="3" maxlength="1000"
+                                      class="{{ $inputClass }} resize-none" placeholder="Ex : Merci beaucoup d'avoir pris soin de mon téléphone !"></textarea>
+                            <p class="text-xs text-gray-500 mt-1">Votre message arrivera dans sa boîte de réception. Vous pouvez laisser ce champ vide.</p>
+                        </div>
+                    </div>
+                    <div class="px-6 pb-6 flex gap-3">
+                        <button type="button" @click="confirmOpen = false" class="flex-1 py-2.5 rounded-xl border border-gray-200 text-gray-600 font-medium hover:bg-gray-50">Annuler</button>
+                        <button type="submit" class="flex-1 py-2.5 rounded-xl bg-gradient-to-br from-brand-500 to-brand-600 text-white font-semibold">Oui, je l'ai récupéré</button>
+                    </div>
+                </form>
+            </div>
+        @endif
+
         {{-- Fenêtre "Je l'ai retrouvé" quand un objet trouvé correspond : est-ce la personne qui l'a trouvé qui l'a rendu ? --}}
         @if ($recoverViaFinder)
             <div x-show="recoverOpen" x-transition.opacity style="display: none" @keydown.escape.window="recoverOpen = false"
@@ -363,8 +411,9 @@
                     <div class="p-6 space-y-4">
                         @if ($exactMatch)
                             <p class="text-sm text-gray-600">
-                                Un objet trouvé porte <strong>le même numéro</strong> : c'est le vôtre. La personne qui l'a trouvé doit
-                                confirmer la remise avec vous avant qu'il revienne dans C'est à moi.
+                                Un objet trouvé porte <strong>le même numéro</strong> : c'est le vôtre.
+                                <strong>La personne qui l'a trouvé vous l'a-t-elle rendu ?</strong>
+                                Si vous ne l'avez pas encore, fermez cette fenêtre et cliquez sur « C'est mon objet » pour obtenir ses coordonnées.
                             </p>
                         @else
                             <p class="text-sm text-gray-600">
@@ -379,16 +428,20 @@
                                 <p class="text-xs text-gray-500 mt-1">
                                     Trouvé {{ collect([$found->city, $found->location])->filter()->join(' — ') }}{{ $found->event_date ? ' • le '.$found->event_date->isoFormat('D MMMM YYYY') : '' }}
                                 </p>
-                                <form method="POST" action="{{ space_route('matches.claim', [$d, $found]) }}" class="mt-3"
+                                {{-- Déjà récupéré : la restitution est terminée tout de suite, sans étape intermédiaire --}}
+                                <form method="POST" action="{{ space_route('matches.recover', [$d, $found]) }}" class="mt-3"
                                       @submit.prevent="$store.confirm.submit($el, {
-                                          title: 'Lancer la restitution de cet objet ?',
-                                          message: 'Vous confirmerez chacun la remise en main propre ; l\'objet reviendra ensuite dans C\'est à moi. Vos coordonnées seront communiquées à la personne qui l\'a trouvé.',
+                                          title: 'Vous avez récupéré cet objet ?',
+                                          message: 'La restitution sera terminée tout de suite : votre perte est close et la personne qui l\'avait trouvé est prévenue.',
                                           subject: @js($d->confirmSubject()),
-                                          confirmLabel: 'Lancer la restitution',
+                                          confirmLabel: 'Oui, je l\'ai récupéré',
                                       })">
                                     @csrf
-                                    <button type="submit" class="w-full py-2.5 rounded-xl bg-gradient-to-br from-brand-500 to-brand-600 text-white text-sm font-semibold inline-flex items-center justify-center gap-2">
-                                        <x-lucide name="handshake" class="w-4 h-4" /> {{ $exactMatch ? 'Lancer la restitution' : "Oui, c'est cette personne" }}
+                                    <label for="recover_message_{{ $found->id }}" class="block text-sm font-medium text-gray-700">Un mot pour cette personne ? (facultatif)</label>
+                                    <textarea id="recover_message_{{ $found->id }}" name="message" rows="2" maxlength="1000"
+                                              class="{{ $inputClass }} resize-none mb-3" placeholder="Ex : Merci beaucoup de me l'avoir rendu !"></textarea>
+                                    <button type="submit" data-recover-via="{{ $found->id }}" class="w-full py-2.5 rounded-xl bg-gradient-to-br from-brand-500 to-brand-600 text-white text-sm font-semibold inline-flex items-center justify-center gap-2">
+                                        <x-lucide name="handshake" class="w-4 h-4" /> {{ $exactMatch ? "Oui, je l'ai récupéré" : "Oui, c'est cette personne" }}
                                     </button>
                                 </form>
                             </div>

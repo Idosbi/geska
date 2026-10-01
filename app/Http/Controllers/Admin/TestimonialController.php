@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Enums\TestimonialStatus;
 use App\Http\Controllers\Controller;
+use App\Models\AdminAction;
 use App\Models\Testimonial;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -37,6 +38,11 @@ class TestimonialController extends Controller
         ]);
 
         $testimonial->forceFill(['status' => $data['status']])->save();
+        AdminAction::record(
+            $testimonial->status === TestimonialStatus::Hidden ? 'testimonial.hidden' : 'testimonial.published',
+            'Avis de '.($testimonial->user?->name ?? 'compte supprimé'),
+            mb_substr($testimonial->message, 0, 200),
+        );
 
         return back()->with('status', $testimonial->status === TestimonialStatus::Hidden
             ? 'Avis masqué : il n\'apparaît plus sur le site.'

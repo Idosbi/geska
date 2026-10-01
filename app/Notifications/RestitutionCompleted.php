@@ -7,15 +7,22 @@ use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
 /**
- * Aux deux parties : la remise en main propre a été confirmée des deux côtés
- * (docs/regles-et-parcours.md, sections 7 et 10). Le lien dépend du
- * destinataire (C'est à moi si sa fiche est réactivée, sinon sa liste).
+ * Aux deux parties : le propriétaire a confirmé avoir récupéré son objet, la
+ * restitution est terminée (docs/regles-et-parcours.md, sections 7 et 10). Le
+ * lien dépend du destinataire (C'est à moi si sa fiche est réactivée, sinon sa liste).
  */
 class RestitutionCompleted extends Notification
 {
+    /**
+     * @param bool $byOwner destinataire = la personne qui avait trouvé l'objet :
+     *                      elle apprend que le propriétaire a confirmé
+     * @param string|null $ownerMessage mot laissé par le propriétaire en confirmant (facultatif)
+     */
     public function __construct(
         public readonly string $objectTitle,
         public readonly string $link,
+        public readonly bool $byOwner = false,
+        public readonly ?string $ownerMessage = null,
     ) {
     }
 
@@ -33,17 +40,25 @@ class RestitutionCompleted extends Notification
     public function toArray(object $notifiable): array
     {
         return [
-            'title' => 'Restitution confirmée',
-            'message' => "La restitution de « {$this->objectTitle} » a été confirmée par les deux parties.",
+            'title' => 'Restitution terminée',
+            'message' => $this->byOwner
+                ? "Le propriétaire de « {$this->objectTitle} » a confirmé avoir récupéré son objet. Merci de l'avoir rendu !"
+                    .($this->ownerMessage ? ' Il vous a laissé un message.' : '')
+                : "Vous avez confirmé avoir récupéré « {$this->objectTitle} » : la restitution est terminée.",
             'link' => $this->link,
         ];
     }
 
     public function toMail(object $notifiable): MailMessage
     {
-        return (new MailMessage)
-            ->subject('GesKa — restitution confirmée')
-            ->line("La restitution de « {$this->objectTitle} » a été confirmée par les deux parties. Merci d'avoir utilisé GesKa !")
-            ->salutation("L'équipe GesKa");
+        $mail = (new MailMessage)
+            ->subject('GesKa — restitution terminée')
+            ->line($this->toArray($notifiable)['message']);
+
+        if ($this->ownerMessage) {
+            $mail->line('« '.$this->ownerMessage.' »');
+        }
+
+        return $mail->line("Merci d'avoir utilisé GesKa !")->salutation("L'équipe GesKa");
     }
 }

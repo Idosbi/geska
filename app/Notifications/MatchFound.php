@@ -53,7 +53,7 @@ class MatchFound extends Notification
             ->greeting('Bonjour '.$notifiable->first_name.',')
             ->line("Un objet correspondant à votre déclaration « {$this->lost->title} » vient d'être déclaré trouvé sur GesKa.")
             ->action('Voir la correspondance', Space::route('declarations.show', $this->lost, for: $notifiable))
-            ->line("Par sécurité, la restitution ne sera terminée que lorsque vous l'aurez confirmée tous les deux.")
+            ->line("Si c'est bien le vôtre, vous recevrez les coordonnées de la personne qui l'a trouvé ; la restitution sera terminée dès que vous aurez confirmé l'avoir récupéré.")
             ->salutation("L'équipe GesKa");
     }
 }

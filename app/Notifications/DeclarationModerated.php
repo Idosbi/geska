@@ -15,7 +15,7 @@ use Illuminate\Notifications\Notification;
 class DeclarationModerated extends Notification
 {
     /**
-     * @param string $action "edited" ou "deleted"
+     * @param string $action "edited", "deleted" ou "restored" (sortie de la corbeille)
      * @param string|null $link page détails (modification) ; la liste pour une suppression
      */
     public function __construct(
@@ -40,13 +40,17 @@ class DeclarationModerated extends Notification
      */
     public function toArray(object $notifiable): array
     {
-        $deleted = $this->action === 'deleted';
-
         return [
-            'title' => $deleted ? 'Déclaration supprimée par l\'équipe GesKa' : 'Déclaration corrigée par l\'équipe GesKa',
-            'message' => $deleted
-                ? '« '.$this->objectTitle.' » a été supprimée. Motif : '.$this->reason
-                : '« '.$this->objectTitle.' » a été corrigée. Consultez-la pour vérifier les informations.',
+            'title' => match ($this->action) {
+                'deleted' => 'Déclaration supprimée par l\'équipe GesKa',
+                'restored' => 'Déclaration rétablie par l\'équipe GesKa',
+                default => 'Déclaration corrigée par l\'équipe GesKa',
+            },
+            'message' => match ($this->action) {
+                'deleted' => '« '.$this->objectTitle.' » a été supprimée. Motif : '.$this->reason,
+                'restored' => '« '.$this->objectTitle.' » avait été supprimée : elle est de nouveau en ligne.',
+                default => '« '.$this->objectTitle.' » a été corrigée. Consultez-la pour vérifier les informations.',
+            },
             'link' => $this->link($notifiable, absolute: false),
         ];
     }

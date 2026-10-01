@@ -21,7 +21,8 @@ final class AccountSuspension
     public function suspend(User $user, string $reason): void
     {
         $error = match (true) {
-            ! $user->isCitizen() => 'Seul un compte citoyen peut être suspendu ici.',
+            // Citoyen ou autorité (compte de service compromis) ; jamais un administrateur
+            $user->isAdmin() => 'Un compte administrateur ne peut pas être suspendu.',
             $user->isSuspended() => 'Ce compte est déjà suspendu.',
             // L'autre partie resterait bloquée : l'admin règle d'abord la restitution
             $user->declarations()->where('status', DeclarationStatus::InProgress)->exists() => 'Une restitution est en cours : annulez-la ou clôturez-la avant de suspendre ce compte.',

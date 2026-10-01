@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\AdminAction;
 use App\Models\User;
 use App\Services\AccountDeletion;
 use Illuminate\Http\RedirectResponse;
@@ -31,8 +32,9 @@ class DeletionController extends Controller
 
     public function approve(User $user, AccountDeletion $deletion): RedirectResponse
     {
-        $name = $user->name;
+        [$name, $email] = [$user->name, $user->email];
         $deletion->approve($user);
+        AdminAction::record('deletion.approved', $name.' ('.$email.')');
 
         return back()->with('status', "Compte de {$name} supprimé. Un email de confirmation lui a été envoyé.");
     }
@@ -46,6 +48,7 @@ class DeletionController extends Controller
         ]);
 
         $deletion->refuse($user, $data['reason']);
+        AdminAction::record('deletion.refused', $user->name.' ('.$user->email.')', $data['reason']);
 
         return back()->with('status', "Demande de {$user->name} refusée : le motif lui a été transmis.");
     }

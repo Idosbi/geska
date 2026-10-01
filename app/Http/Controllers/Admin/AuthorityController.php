@@ -5,10 +5,12 @@ namespace App\Http\Controllers\Admin;
 use App\Enums\DeclarationStatus;
 use App\Enums\Role;
 use App\Http\Controllers\Controller;
+use App\Models\AdminAction;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\View\View;
@@ -52,6 +54,7 @@ class AuthorityController extends Controller
             'authority_code' => $data['authority_code'],
             'email_verified_at' => now(),
         ])->save();
+        AdminAction::record('authority.created', $authority->authority_name.' ('.$authority->email.')');
 
         return back()->with('status', "Compte « {$authority->authority_name} » créé. Transmettez l'email et le mot de passe au service concerné.");
     }
@@ -73,8 +76,30 @@ class AuthorityController extends Controller
         ]);
 
         $user->forceFill($data)->save();
+        AdminAction::record('authority.updated', $user->authority_name.' ('.$user->email.')');
 
         return back()->with('status', "Compte « {$user->authority_name} » mis à jour.");
+    }
+
+    /**
+     * Nouveau mot de passe choisi par l'admin (service qui a perdu le sien, compte
+     * compromis) : les sessions ouvertes du service sont fermées.
+     */
+    public function resetPassword(Request $request, User $user): RedirectResponse
+    {
+        abort_unless($user->isAuthority(), 404);
+
+        $data = $request->validateWithBag('authorityPassword', [
+            'password' => ['required', 'confirmed', Password::min(8)],
+        ]);
+
+        $user->forceFill(['password' => $data['password'], 'remember_token' => Str::random(60)])->save();
+        if (config('session.driver') === 'database') {
+            DB::table(config('session.table', 'sessions'))->where('user_id', $user->id)->delete();
+        }
+        AdminAction::record('authority.password_reset', $user->authority_name.' ('.$user->email.')');
+
+        return back()->with('status', "Mot de passe de « {$user->authority_name} » réinitialisé. Transmettez-le au service.");
     }
 
     /** Supprime le compte et ses signalements officiels ; refusé pendant une restitution */
@@ -86,11 +111,12 @@ class AuthorityController extends Controller
             return back()->withErrors(['status' => 'Une restitution est en cours avec ce service : attendez qu\'elle soit terminée.']);
         }
 
-        $name = $user->authority_name;
+        [$name, $email] = [$user->authority_name, $user->email];
         DB::transaction(function () use ($user) {
-            $user->declarations()->get()->each->delete(); // photos effacées du disque
+            $user->declarations()->withTrashed()->get()->each->forceDelete(); // photos effacées du disque
             $user->delete();
         });
+        AdminAction::record('authority.deleted', $name.' ('.$email.')');
 
         return back()->with('status', "Compte « {$name} » supprimé.");
     }

@@ -14,7 +14,7 @@ use Illuminate\Validation\Rule;
 /**
  * Actions sur le cycle de vie d'un objet, depuis sa fenêtre de détail
  * (docs/regles-et-parcours.md, sections 5 à 7) : correspondances, restitution
- * à double validation, "Je l'ai retrouvé" / "Je l'ai perdu".
+ * (confirmée par le seul propriétaire), "Je l'ai retrouvé" / "Je l'ai perdu".
  * Les règles sont dans RestitutionService et LossRecovery.
  */
 class RestitutionController extends Controller
@@ -30,16 +30,39 @@ class RestitutionController extends Controller
     {
         $service->initiate($request->user(), $declaration, $found);
 
-        return back()->with('status', 'Restitution lancée : convenez d\'un lieu de remise, puis confirmez-la une fois l\'objet rendu en main propre.');
+        return back()->with('status', 'Restitution lancée : convenez d\'un lieu de remise, puis confirmez ici dès que vous avez récupéré votre objet.');
     }
 
+    /**
+     * « J'ai récupéré mon objet » : le propriétaire seul, et la restitution est
+     * terminée. Il peut laisser un mot à la personne qui avait trouvé son objet.
+     */
     public function confirm(Request $request, Restitution $restitution, RestitutionService $service): RedirectResponse
     {
-        $restitution = $service->confirm($request->user(), $restitution);
+        $service->confirm($request->user(), $restitution, $this->note($request));
 
-        return back()->with('status', $restitution->isCompleted()
-            ? 'Restitution confirmée par les deux parties !'
-            : "Confirmé — en attente de la confirmation de l'autre partie.");
+        return back()->with('status', 'Restitution terminée : vous avez confirmé avoir récupéré votre objet.'.$this->noteSent($request));
+    }
+
+    /** « Je l'ai retrouvé », rendu par la personne qui l'avait trouvé : terminé directement */
+    public function recover(Request $request, Declaration $declaration, Declaration $found, RestitutionService $service): RedirectResponse
+    {
+        $service->recover($request->user(), $declaration, $found, $this->note($request));
+
+        return back()->with('status', 'Objet récupéré : la restitution est terminée, la personne qui l\'avait trouvé est prévenue.'.$this->noteSent($request));
+    }
+
+    /** Mot facultatif du propriétaire à la personne qui avait trouvé son objet */
+    private function note(Request $request): ?string
+    {
+        return $request->validateWithBag('restitutionNote', [
+            'message' => ['nullable', 'string', 'max:1000'],
+        ])['message'] ?? null;
+    }
+
+    private function noteSent(Request $request): string
+    {
+        return $request->filled('message') ? ' Votre message lui a été transmis.' : '';
     }
 
     /** "Je l'ai retrouvé" : photo et numéro demandés si la fiche C'est à moi doit être créée */

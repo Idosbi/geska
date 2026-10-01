@@ -26,6 +26,18 @@ class AuthenticatedSessionController extends Controller
     {
         $request->authenticate();
 
+        // Double authentification : le mot de passe est bon, mais personne n'est
+        // connecté tant que le code de l'application n'est pas saisi
+        $user = $request->user();
+        if ($user->hasTwoFactor()) {
+            Auth::guard('web')->logout();
+            $request->session()->put(TwoFactorChallengeController::SESSION_KEY, [
+                'id' => $user->id, 'remember' => $request->boolean('remember'), 'at' => now()->timestamp,
+            ]);
+
+            return redirect()->route('two-factor.challenge');
+        }
+
         $request->session()->regenerate();
 
         // Vers la page demandée avant la connexion, sinon l'espace du rôle

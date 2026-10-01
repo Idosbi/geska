@@ -7,8 +7,9 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * Restitution à double validation : terminée uniquement quand les deux
- * parties ont confirmé la remise en main propre (docs/regles-et-parcours.md, section 7).
+ * Restitution : lancée par le propriétaire de la perte, terminée dès qu'il confirme
+ * avoir récupéré son objet (docs/regles-et-parcours.md, section 7). La personne qui
+ * l'a trouvé ne confirme rien : `found_confirmed_at` ne sert plus (anciennes données).
  *
  * @property RestitutionStatus $status
  */
@@ -58,12 +59,6 @@ class Restitution extends Model
         return $declaration->id === $this->lost_declaration_id ? $this->foundDeclaration : $this->lostDeclaration;
     }
 
-    /** Ce côté a-t-il déjà confirmé la remise en main propre ? */
-    public function confirmedBy(Declaration $declaration): bool
-    {
-        return (bool) ($declaration->id === $this->lost_declaration_id ? $this->lost_confirmed_at : $this->found_confirmed_at);
-    }
-
     /**
      * Coordonnées de l'autre partie, montrées aux deux parties pendant la
      * restitution uniquement (docs/regles-et-parcours.md, section 9).
@@ -85,13 +80,14 @@ class Restitution extends Model
     /** @return BelongsTo<Declaration, $this> */
     public function lostDeclaration(): BelongsTo
     {
-        return $this->belongsTo(Declaration::class, 'lost_declaration_id');
+        // Corbeille comprise : l'autre partie garde la trace de la restitution
+        return $this->belongsTo(Declaration::class, 'lost_declaration_id')->withTrashed();
     }
 
     /** @return BelongsTo<Declaration, $this> */
     public function foundDeclaration(): BelongsTo
     {
-        return $this->belongsTo(Declaration::class, 'found_declaration_id');
+        return $this->belongsTo(Declaration::class, 'found_declaration_id')->withTrashed();
     }
 
     /** @return BelongsTo<User, $this> */

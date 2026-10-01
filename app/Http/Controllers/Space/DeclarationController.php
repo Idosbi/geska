@@ -7,6 +7,7 @@ use App\Enums\DeclarationType;
 use App\Http\Controllers\Controller;
 use App\Models\Declaration;
 use App\Services\MatchFinder;
+use App\Services\ObjectConsultation;
 use App\Support\BrowseFilters;
 use App\Support\Space;
 use Illuminate\Database\Eloquent\Builder;
@@ -144,6 +145,8 @@ class DeclarationController extends Controller
             'list' => $list,
             'listTitle' => self::listConfig($list)['title'],
             'history' => $declaration->objectHistory(),
+            // Vérifications du numéro par d'autres personnes, sur 7 jours (section 8)
+            'verifications' => ObjectConsultation::stats($declaration),
             // Correspondances possibles d'une perte encore recherchée (section 6)
             'matches' => $declaration->status === DeclarationStatus::Searching ? $matchFinder->find($declaration) : collect(),
             // Fiche perdue : sa perte en cours ; fiche active : sa dernière perte (pré-remplit "Je l'ai perdu")
@@ -161,7 +164,7 @@ class DeclarationController extends Controller
         Gate::authorize('delete', $declaration);
 
         $list = self::listOf($declaration);
-        $declaration->delete();
+        $declaration->forceDelete(); // par son auteur : définitif (la corbeille est celle de l'admin)
 
         // Jamais "back()" : la page détails de l'objet n'existe plus
         return redirect(Space::route($list))->with('status', 'Déclaration supprimée.');

@@ -42,7 +42,8 @@ final class IdentifierVerification
             return new VerificationResult(VerificationOutcome::Flagged, $category, $flagged, $viewer);
         }
 
-        $owned = $candidates->first(fn (Declaration $d) => $d->type === DeclarationType::Mine && $d->status === DeclarationStatus::Owned);
+        // Numéro enregistré par plusieurs comptes (anciennes données) : le premier enregistrement fait foi
+        $owned = $candidates->sortBy('id')->first(fn (Declaration $d) => $d->type === DeclarationType::Mine && $d->status === DeclarationStatus::Owned);
         if ($owned) {
             $isViewersOwn = $viewer && $owned->user_id === $viewer->id;
 

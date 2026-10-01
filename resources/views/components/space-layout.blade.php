@@ -26,6 +26,7 @@
         <meta name="csrf-token" content="{{ csrf_token() }}">
 
         <title>{{ $title }} — {{ config('app.name', 'GesKa') }}</title>
+        <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
 
         <link rel="preconnect" href="https://fonts.bunny.net">
         <link href="https://fonts.bunny.net/css?family=poppins:300,400,500,600,700,800&display=swap" rel="stylesheet" />
@@ -43,7 +44,8 @@
             <aside :class="sidebarOpen ? 'translate-x-0' : '-translate-x-full'"
                    class="fixed md:static inset-y-0 left-0 z-40 w-72 bg-white border-r border-gray-100 flex flex-col transition-transform duration-200 md:translate-x-0">
 
-                <a href="{{ route('home') }}" class="h-[68px] flex items-center px-6 border-b border-gray-100 flex-shrink-0">
+                {{-- Logo : tableau de bord de l'espace, jamais le site public (on n'en sort que par « Déconnexion ») --}}
+                <a href="{{ route(auth()->user()->homeRoute()) }}" data-logo class="h-[68px] flex items-center px-6 border-b border-gray-100 flex-shrink-0">
                     <x-application-logo class="text-2xl" />
                 </a>
 

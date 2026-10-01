@@ -35,18 +35,33 @@
                 </p>
             @endif
 
-            <div class="flex flex-wrap items-center gap-3 mt-4">
-                <button type="button" @click="messageOpen = true" data-leave-message
-                        class="px-4 py-2 rounded-xl bg-gradient-to-br from-brand-500 to-brand-600 text-white text-sm font-semibold inline-flex items-center gap-1.5">
-                    <x-lucide name="message-circle" class="w-4 h-4" /> Laisser un message
-                </button>
-                {{-- Déclarer l'objet : il sera rapproché de cette déclaration --}}
-                @if (! $user || $user->isCitizen())
-                    <a href="{{ route('citizen.declare', ['type' => $result->isFound() ? 'lost' : 'found']) }}" data-declare-link
-                       class="text-sm font-medium text-brand-700 hover:underline">
-                        {{ $result->isFound() ? "C'est le vôtre ? " : "Vous l'avez trouvé ? " }}{{ $user ? 'Déclarez-le' : 'Connectez-vous pour le déclarer' }}
-                    </a>
-                @endif
+            {{-- Appel à écrire au déclarant, mis en avant : c'est ce qui permet au propriétaire de retrouver son objet --}}
+            <div class="mt-4 rounded-xl bg-white border border-gray-200 shadow-sm p-4" data-contact-callout>
+                <p class="font-semibold text-gray-800">
+                    {{ match (true) {
+                        $result->isFound() => 'Cet objet est le vôtre ?',
+                        $d->type === \App\Enums\DeclarationType::Lost => 'Vous avez cet objet en main, ou on vous le propose à la vente ?',
+                        default => 'Vous avez cet objet en main ?',
+                    } }}
+                </p>
+                <p class="text-sm text-gray-600 mt-1">
+                    {{ $result->isFound()
+                        ? "Écrivez à la personne qui l'a trouvé pour convenir d'une remise."
+                        : 'Prévenez son propriétaire : un message suffit, et vos coordonnées ne sont pas affichées publiquement.' }}
+                </p>
+                <div class="flex flex-wrap items-center gap-x-4 gap-y-2 mt-3">
+                    <button type="button" @click="messageOpen = true" data-leave-message
+                            class="px-5 py-2.5 rounded-xl bg-gradient-to-br from-brand-500 to-brand-600 text-white text-sm font-semibold inline-flex items-center gap-1.5 hover:shadow-lg hover:shadow-brand-500/30 transition">
+                        <x-lucide name="message-circle" class="w-4 h-4" /> {{ $result->isFound() ? "Écrire à la personne qui l'a trouvé" : 'Prévenir son propriétaire' }}
+                    </button>
+                    {{-- Déclarer l'objet : il sera rapproché de cette déclaration --}}
+                    @if (! $user || $user->isCitizen())
+                        <a href="{{ route('citizen.declare', ['type' => $result->isFound() ? 'lost' : 'found']) }}" data-declare-link
+                           class="text-sm font-medium text-brand-700 hover:underline">
+                            {{ $result->isFound() ? "C'est le vôtre ? " : "Vous l'avez trouvé ? " }}{{ $user ? 'Déclarez-le' : 'Connectez-vous pour le déclarer' }}
+                        </a>
+                    @endif
+                </div>
             </div>
 
             {{-- Fenêtre « Laisser un message » : relayé par GesKa, le déclarant répondra par email --}}

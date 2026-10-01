@@ -64,9 +64,17 @@
 
     <div class="flex items-center justify-between mb-3 text-sm text-gray-500">
         <p data-total="{{ $declarations->total() }}">{{ number_format($declarations->total(), 0, ',', ' ') }} {{ $declarations->total() > 1 ? 'déclarations' : 'déclaration' }}</p>
-        @if (array_filter($filters))
-            <a href="{{ route('admin.declarations') }}" class="text-brand-600 hover:underline inline-flex items-center gap-1"><x-lucide name="x" class="w-4 h-4" /> Effacer les filtres</a>
-        @endif
+        <div class="flex items-center gap-4">
+            @if (array_filter($filters))
+                <a href="{{ route('admin.declarations') }}" class="text-brand-600 hover:underline inline-flex items-center gap-1"><x-lucide name="x" class="w-4 h-4" /> Effacer les filtres</a>
+            @endif
+            @unless ($declarations->isEmpty())
+                {{-- Export des déclarations affichées par les filtres (inscrit au journal) --}}
+                <a href="{{ route('admin.declarations.export', array_filter($filters)) }}" data-export class="px-3 py-1.5 rounded-xl border border-gray-200 bg-white text-gray-700 hover:bg-gray-50 inline-flex items-center gap-1.5">
+                    <x-lucide name="download" class="w-4 h-4" /> Exporter (CSV)
+                </a>
+            @endunless
+        </div>
     </div>
 
     @if ($declarations->isEmpty())

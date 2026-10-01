@@ -35,7 +35,7 @@ class RestitutionStarted extends Notification
 
         return [
             'title' => "Une restitution a été lancée pour l'objet que vous avez trouvé",
-            'message' => "Le propriétaire de « {$lost->title} » pense qu'il s'agit de l'objet que vous avez trouvé. Convenez d'un lieu de remise, puis confirmez la restitution chacun de votre côté.",
+            'message' => "Le propriétaire de « {$lost->title} » pense qu'il s'agit de l'objet que vous avez trouvé. Convenez d'un lieu de remise : une fois l'objet rendu, c'est lui qui confirmera l'avoir récupéré.",
             'link' => Space::route('declarations.show', $this->restitution->found_declaration_id, false, $notifiable),
             'restitution_id' => $this->restitution->id,
         ];

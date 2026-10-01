@@ -1,13 +1,20 @@
 <?php
 
+use App\Http\Controllers\Admin\AdministratorController as AdminAdministratorController;
 use App\Http\Controllers\Admin\AuthorityController as AdminAuthorityController;
 use App\Http\Controllers\Admin\DeclarationController as AdminDeclarationController;
 use App\Http\Controllers\Admin\DeletionController as AdminDeletionController;
+use App\Http\Controllers\Admin\DuplicateController as AdminDuplicateController;
+use App\Http\Controllers\Admin\LogController as AdminLogController;
 use App\Http\Controllers\Admin\MessageController as AdminMessageController;
 use App\Http\Controllers\Admin\OverviewController as AdminOverviewController;
+use App\Http\Controllers\Admin\ReportController as AdminReportController;
 use App\Http\Controllers\Admin\RestitutionController as AdminRestitutionController;
+use App\Http\Controllers\Admin\SettingsController as AdminSettingsController;
 use App\Http\Controllers\Admin\TestimonialController as AdminTestimonialController;
+use App\Http\Controllers\Admin\TwoFactorController as AdminTwoFactorController;
 use App\Http\Controllers\Admin\UserController as AdminUserController;
+use App\Http\Controllers\Citizen\OnboardingController;
 use App\Http\Controllers\Citizen\ProfileController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\Public\BrowseController;
@@ -67,6 +74,7 @@ $sharedSpaceRoutes = function () {
     // Cycle de vie : correspondances, restitution, "Je l'ai retrouvé"
     Route::post('declarations/{declaration}/correspondances/{found}/ecarter', [RestitutionController::class, 'dismiss'])->name('matches.dismiss');
     Route::post('declarations/{declaration}/correspondances/{found}/c-est-mon-objet', [RestitutionController::class, 'claim'])->name('matches.claim');
+    Route::post('declarations/{declaration}/correspondances/{found}/recupere', [RestitutionController::class, 'recover'])->name('matches.recover');
     Route::post('restitutions/{restitution}/confirmer', [RestitutionController::class, 'confirm'])->name('restitutions.confirm');
     Route::post('declarations/{declaration}/retrouve', [RestitutionController::class, 'markFound'])->name('declarations.mark-found');
 
@@ -77,6 +85,7 @@ $sharedSpaceRoutes = function () {
     // Boîte de réception : notifications + messages reçus via "Contacter"
     Route::get('boite-de-reception', [InboxController::class, 'index'])->name('inbox');
     Route::post('messages/{message}/lu', [InboxController::class, 'markMessageRead'])->name('messages.read');
+    Route::post('messages/{message}/signaler', [InboxController::class, 'reportMessage'])->name('messages.report');
     Route::get('messages', fn () => redirect(space_route('inbox', ['onglet' => 'messages']), 301)); // anciens liens
 
     // Paramètres : page d'accueil des rubriques, puis "Gérer mon compte"
@@ -98,6 +107,9 @@ Route::middleware(['auth', 'role:citizen'])->prefix('citoyen')->name('citizen.')
     Route::get('c-est-a-moi', [DeclarationController::class, 'index'])->defaults('list', 'mine')->name('mine');
     Route::post('declarations/{declaration}/perdu', [RestitutionController::class, 'loseAgain'])->name('declarations.lose-again');
     Route::get('declarer/fiche-a-moi', [DeclareController::class, 'lookupMine'])->name('declare.lookup-mine');
+
+    // Présentation de bienvenue du nouvel inscrit : terminée ou passée, elle ne revient plus
+    Route::post('presentation/vue', OnboardingController::class)->name('onboarding.done');
 
     // Mon profil (depuis "Voir mon profil" en bas de la sidebar)
     Route::get('profil', [ProfileController::class, 'show'])->name('profile');
@@ -125,8 +137,18 @@ Route::middleware(['auth', 'role:authority'])->prefix('autorite')->name('authori
 Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->group(function () {
     Route::get('/', AdminOverviewController::class)->name('home');
 
-    // Toutes les déclarations : consulter, corriger, supprimer (avec motif)
+    // Toutes les déclarations : consulter, exporter, corriger, supprimer (avec motif)
     Route::get('declarations', [AdminDeclarationController::class, 'index'])->name('declarations');
+    Route::get('declarations/export', [AdminDeclarationController::class, 'export'])->name('declarations.export');
+
+    // Corbeille : déclarations supprimées par l'équipe, restaurables
+    Route::get('corbeille', [AdminDeclarationController::class, 'trash'])->name('trash');
+    Route::post('corbeille/{declaration}/restaurer', [AdminDeclarationController::class, 'restore'])->withTrashed()->name('trash.restore');
+    Route::delete('corbeille/{declaration}', [AdminDeclarationController::class, 'forceDestroy'])->withTrashed()->name('trash.destroy');
+
+    // Numéros enregistrés dans C'est à moi par plusieurs comptes
+    Route::get('numeros-en-double', AdminDuplicateController::class)->name('duplicates');
+
     Route::get('declarations/{declaration}', [AdminDeclarationController::class, 'show'])->name('declarations.show');
     Route::get('declarations/{declaration}/modifier', [AdminDeclarationController::class, 'edit'])->name('declarations.edit');
     Route::patch('declarations/{declaration}', [AdminDeclarationController::class, 'update'])->name('declarations.update');
@@ -147,7 +169,14 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
     Route::get('messages', [AdminMessageController::class, 'index'])->name('messages');
     Route::post('messages/{message}/lu', [AdminMessageController::class, 'markRead'])->name('messages.read');
 
+    // Messages « Contacter » signalés par leur destinataire : classer ou supprimer
+    Route::get('signalements', [AdminReportController::class, 'index'])->name('reports');
+    Route::post('signalements/{message}/traiter', [AdminReportController::class, 'handle'])->name('reports.handle');
+    Route::delete('signalements/{message}', [AdminReportController::class, 'destroy'])->name('reports.destroy');
+
+    // Suspendre / réactiver vaut aussi pour un compte autorité
     Route::get('utilisateurs', [AdminUserController::class, 'index'])->name('users');
+    Route::get('utilisateurs/export', [AdminUserController::class, 'export'])->name('users.export');
     Route::get('utilisateurs/{user}', [AdminUserController::class, 'show'])->name('users.show');
     Route::post('utilisateurs/{user}/suspendre', [AdminUserController::class, 'suspend'])->name('users.suspend');
     Route::post('utilisateurs/{user}/reactiver', [AdminUserController::class, 'reactivate'])->name('users.reactivate');
@@ -155,11 +184,26 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
     // Mon compte : email et mot de passe (même traitement que les autres espaces)
     Route::view('compte', 'admin.account')->name('account');
     Route::patch('compte/email', [AccountController::class, 'updateEmail'])->name('account.email');
+    // Double authentification : clé créée, confirmée par un premier code, ou retirée
+    Route::post('compte/double-authentification', [AdminTwoFactorController::class, 'enable'])->name('two-factor.enable');
+    Route::post('compte/double-authentification/confirmer', [AdminTwoFactorController::class, 'confirm'])->name('two-factor.confirm');
+    Route::delete('compte/double-authentification', [AdminTwoFactorController::class, 'disable'])->name('two-factor.disable');
 
     Route::get('autorites', [AdminAuthorityController::class, 'index'])->name('authorities');
     Route::post('autorites', [AdminAuthorityController::class, 'store'])->name('authorities.store');
     Route::patch('autorites/{user}', [AdminAuthorityController::class, 'update'])->name('authorities.update');
+    Route::patch('autorites/{user}/mot-de-passe', [AdminAuthorityController::class, 'resetPassword'])->name('authorities.password');
     Route::delete('autorites/{user}', [AdminAuthorityController::class, 'destroy'])->name('authorities.destroy');
+
+    Route::get('administrateurs', [AdminAdministratorController::class, 'index'])->name('administrators');
+    Route::post('administrateurs', [AdminAdministratorController::class, 'store'])->name('administrators.store');
+    Route::delete('administrateurs/{user}', [AdminAdministratorController::class, 'destroy'])->name('administrators.destroy');
+    Route::delete('administrateurs/{user}/double-authentification', [AdminAdministratorController::class, 'resetTwoFactor'])->name('administrators.two-factor');
+
+    // Journal des actions de l'équipe, réglages du site
+    Route::get('journal', AdminLogController::class)->name('log');
+    Route::get('reglages', [AdminSettingsController::class, 'edit'])->name('settings');
+    Route::put('reglages', [AdminSettingsController::class, 'update'])->name('settings.update');
 });
 
 require __DIR__.'/auth.php';

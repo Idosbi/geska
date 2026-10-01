@@ -6,6 +6,7 @@ use App\Http\Controllers\Auth\NewPasswordController;
 use App\Http\Controllers\Auth\PasswordController;
 use App\Http\Controllers\Auth\PasswordResetLinkController;
 use App\Http\Controllers\Auth\RegisteredUserController;
+use App\Http\Controllers\Auth\TwoFactorChallengeController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -24,6 +25,12 @@ Route::middleware('guest')->group(function () {
         ->name('login');
 
     Route::post('connexion', [AuthenticatedSessionController::class, 'store']);
+
+    // Double authentification : code de l'application, après le mot de passe
+    Route::get('connexion/verification', [TwoFactorChallengeController::class, 'create'])
+        ->name('two-factor.challenge');
+
+    Route::post('connexion/verification', [TwoFactorChallengeController::class, 'store']);
 
     // Mot de passe oublié : 1) demande du code par email, 2) code + nouveau mot de passe
     Route::get('mot-de-passe-oublie', [PasswordResetLinkController::class, 'create'])

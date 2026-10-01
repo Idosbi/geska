@@ -14,7 +14,8 @@ use Illuminate\View\View;
 
 /**
  * Vue d'ensemble de l'espace citoyen (docs/regles-et-parcours.md, section 12) :
- * carte profil, vérification rapide d'un numéro, compteurs, dernières notifications.
+ * carte profil, vérification rapide d'un numéro, compteurs, dernières notifications ;
+ * par-dessus, la présentation de bienvenue du nouvel inscrit.
  */
 class OverviewController extends Controller
 {
@@ -49,6 +50,14 @@ class OverviewController extends Controller
             'counts' => SpaceMenu::counts($user),
             'recentNotifications' => $user->notifications()->latest()->limit(5)->get(),
             'result' => $result,
+            // Présentation de bienvenue : nouvel inscrit ("first"), ou revue depuis
+            // Aide et support ("replay", ?presentation=1) ; citoyen uniquement
+            'onboarding' => match (true) {
+                ! $user->isCitizen() => null,
+                ! $user->onboarded_at => 'first',
+                request()->boolean('presentation') => 'replay',
+                default => null,
+            },
         ]);
     }
 }

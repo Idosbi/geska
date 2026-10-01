@@ -57,6 +57,7 @@ class User extends Authenticatable
     protected $hidden = [
         'password',
         'remember_token',
+        'two_factor_secret',
     ];
 
     /**
@@ -69,10 +70,19 @@ class User extends Authenticatable
             'notify_channel' => NotifyChannel::class,
             'phone_is_whatsapp' => 'boolean',
             'email_verified_at' => 'datetime',
+            'onboarded_at' => 'datetime',
             'deletion_requested_at' => 'datetime',
             'suspended_at' => 'datetime',
             'password' => 'hashed',
+            'two_factor_secret' => 'encrypted',
+            'two_factor_confirmed_at' => 'datetime',
         ];
+    }
+
+    /** Double authentification active : un code est demandé après le mot de passe */
+    public function hasTwoFactor(): bool
+    {
+        return $this->two_factor_secret !== null && $this->two_factor_confirmed_at !== null;
     }
 
     /**

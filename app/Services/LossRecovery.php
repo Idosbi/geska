@@ -20,8 +20,9 @@ use Illuminate\Validation\ValidationException;
  *
  * - "Je l'ai retrouvé" (sur une perte) : l'objet revient dans C'est à moi —
  *   sa fiche est réactivée, ou créée (photo et numéro demandés s'ils manquent).
- *   Jamais de fiche pour une pièce d'identité. Refusé si un objet trouvé porte
- *   le même numéro : la restitution à double validation est alors obligatoire.
+ *   Jamais de fiche pour une pièce d'identité. Si un objet trouvé porte le même
+ *   numéro, le retour passe par RestitutionService::recover() : l'objet trouvé
+ *   est clos en même temps.
  * - "Je l'ai perdu" (sur une fiche C'est à moi) : avec la date et le lieu. Si la
  *   dernière perte avait été marquée retrouvée (erreur), elle est rouverte ;
  *   sinon une nouvelle perte est créée. Le rapprochement est relancé.
@@ -44,13 +45,14 @@ final class LossRecovery
             throw ValidationException::withMessages(['status' => 'Cette perte ne peut plus être marquée retrouvée.']);
         }
 
-        // Un objet trouvé porte le même numéro : c'est forcément lui, la remise
-        // doit être validée par les deux parties (restitution), pas par le seul propriétaire
+        // Un objet trouvé porte le même numéro : c'est forcément lui. Le retour passe
+        // par RestitutionService::recover(), qui clôt aussi l'objet trouvé (sinon il
+        // resterait affiché comme disponible)
         $sameNumber = $loss->identifier
             ? $this->matchFinder->find($loss)->firstWhere('identifier', $loss->identifier)
             : null;
         if ($sameNumber) {
-            throw ValidationException::withMessages(['status' => "Un objet trouvé porte le même numéro : lancez la restitution avec la personne qui l'a trouvé (« C'est mon objet »)."]);
+            throw ValidationException::withMessages(['status' => "Un objet trouvé porte le même numéro : c'est le vôtre. Confirmez que vous l'avez récupéré auprès de la personne qui l'a trouvé."]);
         }
 
         $record = $loss->mineDeclaration;
@@ -64,6 +66,8 @@ final class LossRecovery
                 $errors['identifier'] = "Indiquez le numéro de l'objet pour l'enregistrer dans C'est à moi.";
             } elseif (! $loss->identifier && ($error = Identifier::error($loss->category, $identifier))) {
                 $errors['identifier'] = $error;
+            } elseif (! $loss->identifier && Declaration::registeredByAnother($loss->category, $identifier, $user)) {
+                $errors['identifier'] = "Ce numéro est déjà enregistré dans C'est à moi par un autre compte. Contactez l'équipe GesKa si l'objet est bien à vous.";
             }
             if (! $photo && ! $loss->photo_path) {
                 $errors['photo'] = "Ajoutez une photo de preuve de possession pour l'enregistrer dans C'est à moi.";

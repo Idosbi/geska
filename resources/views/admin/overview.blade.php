@@ -7,6 +7,8 @@
     $cards = [
         ['key' => 'restitutions', 'label' => 'Restitutions bloquées', 'hint' => 'sans confirmation depuis '.config('geska.restitution_stale_days').' jours', 'icon' => 'handshake', 'route' => 'admin.restitutions', 'box' => 'bg-orange-100', 'color' => 'text-orange-600'],
         ['key' => 'deletions', 'label' => 'Demandes de suppression', 'hint' => 'en attente de validation', 'icon' => 'user-x', 'route' => 'admin.deletions', 'box' => 'bg-red-100', 'color' => 'text-red-600'],
+        ['key' => 'reports', 'label' => 'Messages signalés', 'hint' => 'signalés comme abusifs', 'icon' => 'flag', 'route' => 'admin.reports', 'box' => 'bg-rose-100', 'color' => 'text-rose-600'],
+        ['key' => 'duplicates', 'label' => 'Numéros en double', 'hint' => 'enregistrés par plusieurs comptes', 'icon' => 'copy', 'route' => 'admin.duplicates', 'box' => 'bg-purple-100', 'color' => 'text-purple-600'],
         ['key' => 'messages', 'label' => "Messages à l'équipe", 'hint' => 'non lus', 'icon' => 'inbox', 'route' => 'admin.messages', 'box' => 'bg-blue-100', 'color' => 'text-blue-600'],
         ['key' => 'testimonials', 'label' => 'Avis publiés', 'hint' => $hiddenTestimonials.' masqué'.($hiddenTestimonials > 1 ? 's' : ''), 'icon' => 'star', 'route' => 'admin.testimonials', 'box' => 'bg-amber-100', 'color' => 'text-amber-600'],
         ['key' => 'authorities', 'label' => 'Comptes autorité', 'hint' => 'police, gendarmerie', 'icon' => 'shield-check', 'route' => 'admin.authorities', 'box' => 'bg-indigo-100', 'color' => 'text-indigo-600'],
@@ -25,17 +27,18 @@
 <x-space-layout title="Vue d'ensemble" active="overview">
     {{-- ===================== À traiter ===================== --}}
     <h2 class="text-sm font-semibold text-gray-400 uppercase tracking-wide mb-3">À traiter</h2>
-    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-6 mb-10">
+    {{-- Icône et compteur sur une ligne, libellé dessous : le texte garde toute la largeur de la carte --}}
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-4 mb-10">
         @foreach ($cards as $card)
-            <a href="{{ route($card['route']) }}" class="bg-white rounded-2xl shadow-lg p-6 hover:shadow-xl transition-shadow flex items-center gap-4">
-                <div class="w-14 h-14 rounded-xl flex items-center justify-center flex-shrink-0 {{ $card['box'] }}">
-                    <x-lucide :name="$card['icon']" :class="'w-7 h-7 '.$card['color']" />
-                </div>
-                <div class="min-w-0">
+            <a href="{{ route($card['route']) }}" class="bg-white rounded-2xl shadow-lg p-5 hover:shadow-xl transition-shadow">
+                <div class="flex items-center justify-between gap-3">
+                    <div class="w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0 {{ $card['box'] }}">
+                        <x-lucide :name="$card['icon']" :class="'w-6 h-6 '.$card['color']" />
+                    </div>
                     <div class="text-3xl font-bold text-gray-800" data-count="{{ $card['key'] }}">{{ $counts[$card['key']] }}</div>
-                    <div class="text-gray-700 font-medium">{{ $card['label'] }}</div>
-                    <div class="text-xs text-gray-400">{{ $card['hint'] }}</div>
                 </div>
+                <div class="text-gray-700 font-medium mt-4">{{ $card['label'] }}</div>
+                <div class="text-xs text-gray-400 mt-0.5">{{ $card['hint'] }}</div>
             </a>
         @endforeach
     </div>

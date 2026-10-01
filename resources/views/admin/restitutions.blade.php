@@ -19,9 +19,9 @@
              ask(id, mode, title) { this.target = { id, mode, title }; this.open = true },
          }">
         <p class="text-gray-500 mb-6 max-w-3xl">
-            Restitutions dont l'une des parties n'a pas confirmé la remise. Au-delà de {{ $days }} jours, l'équipe peut
+            Restitutions que le propriétaire n'a pas encore confirmées (lui seul confirme avoir récupéré son objet). Au-delà de {{ $days }} jours, l'équipe peut
             <strong>annuler</strong> (la perte repart en recherche, l'objet trouvé redevient disponible) ou
-            <strong>clôturer</strong> à la place de la partie absente. Le motif est transmis aux deux parties.
+            <strong>clôturer</strong> à sa place. Le motif est transmis aux deux parties.
         </p>
 
         <nav class="flex flex-wrap gap-2 mb-6">
@@ -59,15 +59,19 @@
                     </div>
 
                     <div class="grid md:grid-cols-2 gap-4">
-                        @foreach ([['Propriétaire (perte)', $lost, $restitution->lost_confirmed_at], ['Trouveur (objet trouvé)', $found, $restitution->found_confirmed_at]] as [$role, $declaration, $confirmedAt])
+                        {{-- Seul le propriétaire confirme : c'est lui qu'on attend --}}
+                        @foreach ([['Propriétaire (perte)', $lost, true], ['Trouveur (objet trouvé)', $found, false]] as [$role, $declaration, $confirms])
                             <div class="rounded-xl border border-gray-100 p-4 text-sm">
                                 <p class="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-1">{{ $role }}</p>
                                 <a href="{{ route('admin.declarations.show', $declaration) }}" class="font-semibold text-gray-800 hover:text-brand-600">{{ $declaration->title }}</a>
                                 <p class="text-gray-600 mt-1">{{ $declaration->user->name }} · {{ $declaration->user->phone ?? $declaration->user->email }}</p>
-                                <p @class(['mt-2 inline-flex items-center gap-1 text-xs font-medium', 'text-green-600' => $confirmedAt, 'text-amber-600' => ! $confirmedAt])>
-                                    <x-lucide :name="$confirmedAt ? 'circle-check' : 'clock'" class="w-3.5 h-3.5" />
-                                    {{ $confirmedAt ? 'A confirmé le '.$confirmedAt->isoFormat('D MMM YYYY') : 'N\'a pas confirmé' }}
-                                </p>
+                                @if ($confirms)
+                                    <p class="mt-2 inline-flex items-center gap-1 text-xs font-medium text-amber-600">
+                                        <x-lucide name="clock" class="w-3.5 h-3.5" /> N'a pas encore confirmé avoir récupéré son objet
+                                    </p>
+                                @else
+                                    <p class="mt-2 text-xs text-gray-400">N'a rien à confirmer</p>
+                                @endif
                             </div>
                         @endforeach
                     </div>
@@ -106,7 +110,7 @@
                   @submit.prevent="$el.reportValidity() && $store.confirm.submit($el, {
                       title: target.mode === 'close' ? 'Clôturer cette restitution ?' : 'Annuler cette restitution ?',
                       message: target.mode === 'close'
-                          ? 'Elle sera terminée comme si les deux parties avaient confirmé la remise.'
+                          ? 'Elle sera terminée comme si le propriétaire avait confirmé avoir récupéré son objet.'
                           : 'La perte repartira en recherche et l\'objet trouvé redeviendra disponible.',
                       confirmLabel: target.mode === 'close' ? 'Clôturer' : 'Annuler la restitution',
                       danger: target.mode === 'cancel',

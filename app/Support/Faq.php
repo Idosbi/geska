@@ -5,7 +5,8 @@ namespace App\Support;
 /**
  * Questions fréquentes : une seule liste pour la page publique FAQ et
  * « Aide et support » de l'espace citoyen. Les réponses suivent les règles
- * de docs/regles-et-parcours.md ; à mettre à jour avec elles.
+ * de docs/regles-et-parcours.md ; à mettre à jour avec elles. L'admin peut
+ * remplacer la liste depuis Réglages (config geska.faq).
  */
 final class Faq
 {
@@ -13,6 +14,14 @@ final class Faq
      * @return list<array{q: string, a: string}>
      */
     public static function items(): array
+    {
+        return config('geska.faq') ?: self::defaults();
+    }
+
+    /**
+     * @return list<array{q: string, a: string}>
+     */
+    public static function defaults(): array
     {
         return [
             ['q' => "Qu'est-ce que GesKa ?",
@@ -30,7 +39,7 @@ final class Faq
             ['q' => 'Pourquoi enregistrer mes objets dans « C\'est à moi » ?',
              'a' => "Un objet enregistré est reconnu si quelqu'un vérifie son numéro avant de l'acheter. En cas de perte, vous le déclarez perdu en un clic, et quand vous le retrouvez il revient tout seul dans « C'est à moi »."],
             ['q' => 'Comment se passe une restitution ?',
-             'a' => "Quand un objet trouvé correspond à votre perte, vous confirmez que c'est le vôtre : vous voyez alors les coordonnées de l'autre personne pour convenir d'une remise. La restitution n'est terminée que lorsque vous l'avez confirmée tous les deux."],
+             'a' => "Quand un objet trouvé correspond à votre perte, vous confirmez que c'est le vôtre : vous voyez alors les coordonnées de l'autre personne pour convenir d'une remise. Dès que vous confirmez avoir récupéré votre objet, la restitution est terminée."],
             ['q' => 'Mes coordonnées sont-elles visibles par tout le monde ?',
              'a' => "Non. Dans « Parcourir », personne ne voit votre nom, votre téléphone ou votre email. On vous contacte par le bouton « Contacter », relayé par GesKa. Vos coordonnées ne sont partagées qu'avec l'autre partie d'une restitution."],
             ['q' => "Le numéro de ma pièce d'identité est-il public ?",

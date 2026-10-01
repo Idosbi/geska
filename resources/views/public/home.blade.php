@@ -47,13 +47,6 @@
                     </div>
                 </div>
             </div>
-
-            {{-- Bandeau de confiance --}}
-            <div class="flex flex-wrap items-center justify-center lg:justify-start gap-x-6 gap-y-2 mt-12 text-sm text-gray-300">
-                <span class="inline-flex items-center gap-2"><x-lucide name="badge-check" class="w-4 h-4 text-green-400" /> Vérification gratuite</span>
-                <span class="inline-flex items-center gap-2"><x-lucide name="map-pin" class="w-4 h-4 text-brand-400" /> {{ count(config('geska.cities')) }} villes couvertes</span>
-                <span class="inline-flex items-center gap-2"><x-lucide name="landmark" class="w-4 h-4 text-indigo-300" /> Police &amp; Gendarmerie partenaires</span>
-            </div>
         </div>
 
         {{-- Vague de transition vers la section suivante --}}

@@ -22,8 +22,13 @@
         ['key' => 'contact', 'route' => 'contact', 'label' => 'Contact', 'icon' => 'mail'],
     ])->filter(fn ($link) => Route::has($link['route']));
 
-    // "Déclarer" : visiteur → connexion (middleware auth), citoyen ou autorité →
-    // le formulaire de son espace ; jamais pour l'admin
+    // Barre du haut : sans « Parcourir » ni « Vérifier » (on y accède depuis le moteur
+    // de recherche de l'accueil et le pied de page)
+    $navLinks = $links->reject(fn ($link) => in_array($link['key'], ['browse', 'verify'], true));
+
+    // "Déclarer" (pied de page ; barre du haut pour un compte connecté) : visiteur →
+    // connexion (middleware auth), citoyen ou autorité → le formulaire de son
+    // espace ; jamais pour l'admin
     $canDeclare = ! $user || ! $user->isAdmin();
 @endphp
 
@@ -35,6 +40,7 @@
         <meta name="csrf-token" content="{{ csrf_token() }}">
 
         <title>{{ $title ? $title.' — ' : '' }}{{ config('app.name', 'GesKa') }}{{ $title ? '' : ' — Objets perdus, trouvés et vérifiés au Burkina Faso' }}</title>
+        <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
 
         <link rel="preconnect" href="https://fonts.bunny.net">
         <link href="https://fonts.bunny.net/css?family=poppins:300,400,500,600,700,800&display=swap" rel="stylesheet" />
@@ -59,9 +65,9 @@
                 </a>
 
                 {{-- Liens : pilule blanche, comme dans la maquette --}}
-                @if ($links->isNotEmpty())
+                @if ($navLinks->isNotEmpty())
                     <div class="hidden lg:flex items-center gap-0.5 bg-white shadow-sm border border-gray-100 rounded-full px-1.5 py-1.5">
-                        @foreach ($links as $link)
+                        @foreach ($navLinks as $link)
                             <a href="{{ route($link['route']) }}" data-nav="{{ $link['key'] }}"
                                @if ($active === $link['key']) aria-current="page" @endif
                                @class(['px-3.5 py-1.5 rounded-full text-sm font-medium transition-colors',
@@ -79,18 +85,19 @@
                            class="px-4 py-2.5 rounded-xl bg-white border border-gray-200 text-gray-700 text-sm font-medium hover:bg-gray-50 inline-flex items-center gap-2">
                             <x-lucide name="layout-dashboard" class="w-4 h-4" /> Mon espace
                         </a>
+                        @if ($canDeclare)
+                            <a href="{{ space_route('declare') }}"
+                               class="px-4 py-2.5 rounded-xl bg-gradient-to-br from-brand-500 to-brand-600 text-white text-sm font-semibold inline-flex items-center gap-2 hover:shadow-lg hover:shadow-brand-500/30 transition">
+                                <x-lucide name="plus" class="w-4 h-4" /> Déclarer
+                            </a>
+                        @endif
                     @else
+                        {{-- Visiteur : un seul bouton (« Déclarer » le menait aussi à la connexion) --}}
                         <a href="{{ route('login') }}"
-                           class="px-4 py-2.5 rounded-xl bg-white border border-gray-200 text-gray-700 text-sm font-medium hover:bg-gray-50">
-                            Se connecter
+                           class="px-4 py-2.5 rounded-xl bg-gradient-to-br from-brand-500 to-brand-600 text-white text-sm font-semibold inline-flex items-center gap-2 hover:shadow-lg hover:shadow-brand-500/30 transition">
+                            <x-lucide name="log-in" class="w-4 h-4" /> Se connecter
                         </a>
                     @endauth
-                    @if ($canDeclare)
-                        <a href="{{ space_route('declare') }}"
-                           class="px-4 py-2.5 rounded-xl bg-gradient-to-br from-brand-500 to-brand-600 text-white text-sm font-semibold inline-flex items-center gap-2 hover:shadow-lg hover:shadow-brand-500/30 transition">
-                            <x-lucide name="plus" class="w-4 h-4" /> Déclarer
-                        </a>
-                    @endif
                 </div>
 
                 <button type="button" @click="menuOpen = ! menuOpen" class="lg:hidden p-2.5 rounded-xl border border-gray-200 bg-white hover:bg-gray-50"
@@ -102,7 +109,7 @@
             {{-- Menu mobile --}}
             <div x-show="menuOpen" x-transition style="display: none" @click.outside="menuOpen = false" class="lg:hidden bg-white border-t border-gray-100">
                 <div class="px-4 py-3 space-y-1">
-                    @foreach ($links as $link)
+                    @foreach ($navLinks as $link)
                         <a href="{{ route($link['route']) }}"
                            @class(['flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium',
                                    'bg-brand-50 text-brand-700' => $active === $link['key'],
@@ -113,12 +120,12 @@
                     <div class="pt-2 mt-2 border-t border-gray-100 grid grid-cols-2 gap-2">
                         @auth
                             <a href="{{ route('dashboard') }}" class="px-4 py-2.5 rounded-xl border border-gray-200 text-gray-700 text-sm font-medium text-center">Mon espace</a>
+                            @if ($canDeclare)
+                                <a href="{{ space_route('declare') }}" class="px-4 py-2.5 rounded-xl bg-gradient-to-br from-brand-500 to-brand-600 text-white text-sm font-semibold text-center">Déclarer</a>
+                            @endif
                         @else
-                            <a href="{{ route('login') }}" class="px-4 py-2.5 rounded-xl border border-gray-200 text-gray-700 text-sm font-medium text-center">Se connecter</a>
+                            <a href="{{ route('login') }}" class="col-span-2 px-4 py-2.5 rounded-xl bg-gradient-to-br from-brand-500 to-brand-600 text-white text-sm font-semibold text-center">Se connecter</a>
                         @endauth
-                        @if ($canDeclare)
-                            <a href="{{ space_route('declare') }}" class="px-4 py-2.5 rounded-xl bg-gradient-to-br from-brand-500 to-brand-600 text-white text-sm font-semibold text-center">Déclarer</a>
-                        @endif
                     </div>
                 </div>
             </div>

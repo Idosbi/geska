@@ -98,8 +98,8 @@
                     <section class="bg-white rounded-2xl shadow-lg p-5 text-sm space-y-2" data-restitution>
                         <p class="font-semibold text-gray-800 flex items-center gap-2"><x-lucide name="handshake" class="w-4 h-4 text-brand-600" /> Restitution {{ $restitution->isCompleted() ? 'terminée' : 'en cours' }}</p>
                         <p class="text-gray-600">Lancée le {{ $restitution->created_at->isoFormat('D MMMM YYYY') }}</p>
-                        <p class="text-gray-600">Propriétaire : {{ $restitution->lost_confirmed_at ? 'a confirmé le '.$restitution->lost_confirmed_at->isoFormat('D MMM') : 'pas encore confirmé' }}</p>
-                        <p class="text-gray-600">Trouveur : {{ $restitution->found_confirmed_at ? 'a confirmé le '.$restitution->found_confirmed_at->isoFormat('D MMM') : 'pas encore confirmé' }}</p>
+                        {{-- Seul le propriétaire confirme (une restitution clôturée par l'équipe n'a pas sa confirmation) --}}
+                        <p class="text-gray-600">Propriétaire : {{ $restitution->lost_confirmed_at ? 'a confirmé avoir récupéré son objet le '.$restitution->lost_confirmed_at->isoFormat('D MMM') : 'pas encore confirmé' }}</p>
                         <a href="{{ route('admin.declarations.show', $other) }}" class="inline-flex items-center gap-1 text-brand-600 hover:underline">
                             {{ $d->type === DeclarationType::Lost ? 'Objet trouvé' : 'Perte' }} : {{ $other->title }} — {{ $other->user->name }}
                         </a>
@@ -133,8 +133,8 @@
                  class="fixed inset-0 z-[80] flex items-center justify-center p-4 bg-gray-900/60" @click.self="deleteOpen = false" role="dialog" aria-modal="true">
                 <form method="POST" action="{{ route('admin.declarations.destroy', $d) }}" class="bg-white rounded-2xl shadow-2xl max-w-md w-full"
                       @submit.prevent="$el.reportValidity() && $store.confirm.submit($el, {
-                          title: 'Supprimer définitivement cette déclaration ?',
-                          message: 'Elle disparaîtra de GesKa et le motif sera transmis au déclarant. Cette action est irréversible.',
+                          title: 'Supprimer cette déclaration ?',
+                          message: @js('Elle disparaîtra de GesKa et le motif sera transmis au déclarant. Vous pourrez la restaurer depuis la corbeille pendant '.config('geska.trash_days').' jours.'),
                           subject: @js($d->confirmSubject()),
                           confirmLabel: 'Supprimer',
                           danger: true,

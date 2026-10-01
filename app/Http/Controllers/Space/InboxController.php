@@ -46,4 +46,24 @@ class InboxController extends Controller
 
         return back();
     }
+
+    /**
+     * Message abusif (arnaque, harcèlement...) : signalé à l'équipe GesKa, qui
+     * ne lit que les messages signalés (docs/regles-et-parcours.md, section 9).
+     */
+    public function reportMessage(Request $request, ContactMessage $message): RedirectResponse
+    {
+        abort_unless($message->declaration?->user_id === $request->user()->id, 403);
+
+        $data = $request->validateWithBag('report'.$message->id, [
+            'reason' => ['required', 'string', 'min:10', 'max:500'],
+        ]);
+
+        if (! $message->reported_at) {
+            $message->forceFill(['reported_at' => now(), 'report_reason' => $data['reason']])->save();
+        }
+        Inbox::markMessageRead($request->user(), $message);
+
+        return back()->with('status', "Message signalé à l'équipe GesKa. Ne répondez pas à son expéditeur.");
+    }
 }

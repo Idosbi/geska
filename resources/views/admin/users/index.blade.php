@@ -24,7 +24,15 @@
         </select>
     </form>
 
-    <p class="text-sm text-gray-500 mb-3" data-total="{{ $users->total() }}">{{ number_format($users->total(), 0, ',', ' ') }} {{ $users->total() > 1 ? 'citoyens' : 'citoyen' }}</p>
+    <div class="flex items-center justify-between mb-3 text-sm text-gray-500">
+        <p data-total="{{ $users->total() }}">{{ number_format($users->total(), 0, ',', ' ') }} {{ $users->total() > 1 ? 'citoyens' : 'citoyen' }}</p>
+        @unless ($users->isEmpty())
+            {{-- Export des citoyens affichés par les filtres (inscrit au journal) --}}
+            <a href="{{ route('admin.users.export', array_filter($filters)) }}" data-export class="px-3 py-1.5 rounded-xl border border-gray-200 bg-white text-gray-700 hover:bg-gray-50 inline-flex items-center gap-1.5">
+                <x-lucide name="download" class="w-4 h-4" /> Exporter (CSV)
+            </a>
+        @endunless
+    </div>
 
     @if ($users->isEmpty())
         <div class="text-center py-16 text-gray-400">

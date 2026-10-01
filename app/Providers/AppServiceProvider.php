@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Support\Settings;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\ServiceProvider;
 
@@ -22,5 +23,8 @@ class AppServiceProvider extends ServiceProvider
     {
         // Dates affichées en français ("septembre 2026", "il y a 2 heures")
         Carbon::setLocale(config('app.locale'));
+
+        // Réglages enregistrés depuis l'admin : remplacent ceux de config/geska.php
+        Settings::apply();
     }
 }

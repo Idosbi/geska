@@ -18,6 +18,7 @@ enum DeclarationEventType: string
     case EditedByAdmin = 'edited_by_admin';              // corrigé par l'équipe GesKa (mini-admin)
     case RestitutionCancelled = 'restitution_cancelled'; // restitution bloquée annulée par l'équipe
     case RestitutionClosedByAdmin = 'restitution_closed_by_admin'; // restitution bloquée clôturée par l'équipe
+    case Verified = 'verified';                          // numéro vérifié par quelqu'un d'autre (section 8)
 
     public function icon(): string
     {
@@ -33,6 +34,7 @@ enum DeclarationEventType: string
             self::EditedByAdmin => 'pencil',
             self::RestitutionCancelled => 'circle-x',
             self::RestitutionClosedByAdmin => 'gavel',
+            self::Verified => 'eye',
         };
     }
 }

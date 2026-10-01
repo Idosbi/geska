@@ -147,11 +147,12 @@ C'est à moi (owned) ──[« Je l'ai perdu »]──► Objets perdus (searchi
    demandés dans la fenêtre de confirmation. Une pièce d'identité est seulement marquée
    retrouvée (jamais de fiche).
    **Si quelqu'un a déclaré l'objet trouvé** (correspondance) : la fenêtre demande
-   « Est-ce cette personne qui vous l'a rendu ? » — **Oui** lance la restitution (les deux
-   parties confirment, puis l'objet revient dans C'est à moi) ; **Non, je l'ai retrouvé
-   moi-même** enregistre directement. Si l'objet trouvé porte **le même numéro**, c'est
-   forcément le même objet : seule la restitution est proposée, et le serveur refuse
-   « Je l'ai retrouvé » seul.
+   « Est-ce cette personne qui vous l'a rendu ? » — **Oui** termine la restitution tout de
+   suite (perte et objet trouvé « restitués », le trouveur est prévenu, l'objet revient
+   dans C'est à moi) ; **Non, je l'ai retrouvé moi-même** enregistre directement. Si
+   l'objet trouvé porte **le même numéro**, c'est forcément le même objet : seul « Oui, je
+   l'ai récupéré » est proposé, pour que l'objet trouvé soit clos en même temps (le serveur
+   refuse « Je l'ai retrouvé » seul).
 5. **Restitution terminée** : la fiche est réactivée, ou créée automatiquement si la perte
    a une photo et un numéro (pas une pièce d'identité). Sinon la notification « Restitution
    terminée » propose « Enregistrer dans C'est à moi » (formulaire pré-rempli, à compléter),
@@ -189,17 +190,23 @@ Le compteur « Objets perdus » ne compte que les pertes en cours.
 
 ---
 
-## 7. Restitution à double validation
+## 7. Restitution (confirmée par le propriétaire)
+
+La déclaration de celui qui avait perdu l'objet fait foi : il n'y a plus de double
+validation (décision du 1er octobre 2026).
 
 1. Le propriétaire de la perte clique « C'est mon objet » sur une correspondance
    (confirmation : ses coordonnées seront communiquées au trouveur).
 2. Les deux déclarations passent `in_progress` ; chaque partie voit alors les coordonnées
-   de l'autre (« Voir qui a retrouvé cet objet » / « Voir les coordonnées du déclarant »).
-3. Chacun confirme **indépendamment** la remise en main propre (confirmation explicite).
-4. Quand les deux ont confirmé : les deux déclarations passent `returned`, la fiche
-   C'est à moi éventuelle redevient « À moi », les deux parties sont notifiées.
-5. Personne ne peut clore la restitution seul. Toutes ces écritures se font dans une
-   **transaction**.
+   de l'autre, pour convenir d'une remise en main propre.
+3. **Le propriétaire seul** confirme « J'ai récupéré mon objet » (confirmation explicite).
+   Le trouveur n'a rien à confirmer.
+4. Aussitôt : les deux déclarations passent `returned`, la fiche C'est à moi éventuelle
+   redevient « À moi », les deux parties sont notifiées.
+5. Si le propriétaire ne revient jamais confirmer, la restitution reste en cours : l'admin
+   peut la clôturer ou l'annuler (section 14, « Restitutions bloquées »).
+6. Raccourci : « Je l'ai retrouvé » → « Oui, c'est cette personne » (section 5) fait les
+   étapes 1 à 4 d'un coup. Toutes ces écritures se font dans une **transaction**.
 
 ---
 
@@ -231,6 +238,19 @@ Le compteur « Objets perdus » ne compte que les pertes en cours.
   positive**, **sans savoir qui** : « par un visiteur non connecté » ou « par un
   utilisateur de GesKa », au plus une fois par 24 h pour une même personne (son compte, ou
   une empreinte de son adresse IP — table `declaration_consultations`).
+- **Selon l'objet** (décision du 1er octobre 2026) : objet **perdu ou volé** → alerte
+  **urgente** (« Alerte : votre objet perdu vient d'être vérifié », en rouge) ; objet
+  **trouvé** → notification normale ; fiche **C'est à moi** → aucune notification, seulement
+  une ligne dans l'historique de l'objet (« Numéro vérifié par... »).
+- **Ville approximative** : la notification et l'historique indiquent d'où le numéro a été
+  vérifié (« depuis Bobo-Dioulasso » ; pays précisé hors du Burkina Faso), déduite de
+  l'adresse IP par un service externe (`geska.geoip.url`, `App\Support\IpLocation`). Seule
+  la ville est enregistrée, jamais l'adresse. Approximatif : c'est la ville du fournisseur
+  d'accès. Service en panne ou adresse locale : pas de ville, la vérification continue.
+- **Compteur** sur la page de l'objet : « Numéro vérifié N fois ces 7 derniers jours »,
+  avec la date et la ville de la dernière vérification.
+- Le résultat met en avant l'appel à écrire au déclarant (« Vous avez cet objet en main,
+  ou on vous le propose à la vente ? Prévenez son propriétaire »).
 - Jamais de notification ni de message pour son propre objet, ni pour une autorité (elle
   voit déjà la déclaration et le déclarant ; ne pas alerter pendant une enquête).
 
@@ -396,6 +416,33 @@ de compte, Avis, Messages à l'équipe · **Comptes** : Comptes autorité), `/ad
 - **Comptes autorité** : créer (nom du service, code `police-ouagadougou` unique, ville,
   email, mot de passe confirmé) ; **modifier** le nom, le code et la ville (le service ne le
   peut pas) ; supprimer avec ses signalements, sauf pendant une restitution. Le compte se connecte par email et arrive dans l'espace autorité.
+  **Suspendre / réactiver** comme un citoyen (compte compromis : rien n'est supprimé) ;
+  **réinitialiser le mot de passe** (les sessions ouvertes du service sont fermées).
+
+### Contrôles de l'équipe (ajoutés après la v1)
+
+- **Administrateurs** : créés par un administrateur uniquement (mot de passe de 12
+  caractères, mot de passe actuel exigé). On ne supprime pas son propre compte : il en
+  reste toujours un. Un administrateur ne peut pas être suspendu.
+- **Double authentification** (Mon compte) : code à 6 chiffres d'une application (TOTP,
+  `App\Support\Totp`), demandé après le mot de passe. Clé chiffrée en base, activée
+  seulement après un premier code valide. Téléphone perdu : un autre administrateur la retire.
+- **Corbeille** : une déclaration supprimée par l'équipe reste restaurable
+  `geska.trash_days` jours (30), puis est effacée avec sa photo (`model:prune`, tâche
+  planifiée quotidienne). Supprimée par son auteur, elle l'est définitivement.
+- **Numéros en double** : un numéro déjà enregistré dans C'est à moi par un autre compte
+  est **refusé** à la déclaration. Les doublons existants sont listés pour l'admin ; à la
+  vérification, le premier enregistrement fait foi.
+- **Messages signalés** : le destinataire d'un message « Contacter » peut le signaler
+  (motif obligatoire). L'équipe ne lit que les messages signalés ; elle classe le
+  signalement ou supprime le message, et suspend l'expéditeur depuis sa fiche.
+- **Journal des actions** : chaque action de l'équipe (qui, quoi, sur qui, motif), en
+  lecture seule, conservé même si le compte administrateur est supprimé.
+- **Réglages** : villes, marques proposées, délais (restitution bloquée, corbeille), email
+  de contact et FAQ, enregistrés en base ; ils remplacent `config/geska.php`
+  (`App\Support\Settings`).
+- **Export CSV** des déclarations et des citoyens, avec les filtres de la liste ; inscrit
+  au journal.
 
 ## 15. Espace autorité
 

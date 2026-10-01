@@ -78,4 +78,8 @@
             </div>
         @endforelse
     </section>
+
+    @if ($onboarding)
+        <x-onboarding :user="$user" :replay="$onboarding === 'replay'" />
+    @endif
 </x-space-layout>

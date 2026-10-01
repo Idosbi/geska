@@ -118,6 +118,13 @@ class StoreDeclarationRequest extends FormRequest
                 }
             }
 
+            // Un objet n'a qu'un propriétaire : pas deux fiches C'est à moi pour le même numéro
+            if ($type === DeclarationType::Mine && $identifier && Declaration::registeredByAnother($category, $identifier, $this->user())) {
+                $validator->errors()->add('identifier', "Ce numéro est déjà enregistré dans « C'est à moi » par un autre compte. Si l'objet est bien à vous, contactez l'équipe GesKa.");
+
+                return;
+            }
+
             if ($type === DeclarationType::Lost && $identifier && $this->hasActiveLoss($category, $identifier)) {
                 $validator->errors()->add('identifier', 'Vous avez déjà une déclaration de perte en cours pour cet objet.');
             }

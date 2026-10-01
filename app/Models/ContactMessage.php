@@ -33,7 +33,20 @@ class ContactMessage extends Model
     {
         return [
             'read_at' => 'datetime',
+            'reported_at' => 'datetime',
+            'report_handled_at' => 'datetime',
         ];
+    }
+
+    /**
+     * Messages « Contacter » signalés comme abusifs par leur destinataire et pas
+     * encore traités par l'équipe (docs/regles-et-parcours.md, section 14).
+     *
+     * @param Builder<ContactMessage> $query
+     */
+    public function scopePendingReport(Builder $query): void
+    {
+        $query->whereNotNull('reported_at')->whereNull('report_handled_at');
     }
 
     /**

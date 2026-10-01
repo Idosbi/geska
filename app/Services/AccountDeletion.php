@@ -76,7 +76,7 @@ final class AccountDeletion
         [$email, $name] = [$user->email, $user->name];
 
         DB::transaction(function () use ($user) {
-            $user->declarations()->get()->each->delete();
+            $user->declarations()->withTrashed()->get()->each->forceDelete(); // corbeille comprise
             if ($user->avatar_path) {
                 Storage::disk('public')->delete($user->avatar_path);
             }

@@ -88,7 +88,8 @@ final class Inbox
             'MatchFound' => 'sparkles',
             'RestitutionStarted' => 'handshake',
             'RestitutionCompleted' => 'party-popper',
-            'ObjectConsulted' => 'eye',
+            // Objet perdu ou volé vérifié : alerte urgente
+            'ObjectConsulted' => empty($notification->data['urgent']) ? 'eye' : 'siren',
             'ContactMessageReceived' => 'mail',
             'AccountDeletionRefused' => 'user-x',
             'DeclarationModerated' => 'shield-alert',

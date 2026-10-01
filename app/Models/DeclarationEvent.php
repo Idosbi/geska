@@ -63,16 +63,36 @@ class DeclarationEvent extends Model
             DeclarationEventType::MatchFound => 'Correspondance trouvée'.(isset($this->data['with']) ? ' : « '.$this->data['with'].' »' : ''),
             DeclarationEventType::RestitutionStarted => 'Restitution lancée',
             DeclarationEventType::RestitutionConfirmed => match (true) {
-                $isViewer => 'Vous avez confirmé la remise',
+                $isViewer => 'Vous avez confirmé avoir récupéré votre objet',
                 // L'admin voit qui a confirmé
                 (bool) $viewer?->isAdmin() => 'Remise confirmée par '.($this->actor?->name ?? 'une partie'),
-                default => "L'autre partie a confirmé la remise",
+                default => 'Le propriétaire a confirmé avoir récupéré son objet',
             },
             DeclarationEventType::EditedByAdmin => "Modifié par l'équipe GesKa".(empty($this->data['fields']) ? '' : ' ('.implode(', ', $this->data['fields']).')'),
             DeclarationEventType::RestitutionCancelled => "Restitution annulée par l'équipe GesKa".$this->reasonText(),
             DeclarationEventType::RestitutionClosedByAdmin => "Restitution clôturée par l'équipe GesKa".$this->reasonText(),
-            DeclarationEventType::RestitutionCompleted => 'Restitution terminée',
+            DeclarationEventType::RestitutionCompleted => 'Restitution terminée'.$this->counterpartText(),
+            DeclarationEventType::Verified => 'Numéro vérifié par '
+                .(empty($this->data['anonymous']) ? 'un utilisateur de GesKa' : 'un visiteur non connecté')
+                .(empty($this->data['city']) ? '' : ' — depuis '.$this->data['city']),
         };
+    }
+
+    /**
+     * " — objet rendu par Awa Traoré" sur l'historique d'une perte, " — objet rendu à
+     * Awa Traoré" sur celui de l'objet trouvé. Le nom est inscrit à la fin de la
+     * restitution ; pour les événements plus anciens, il est relu sur la restitution.
+     */
+    private function counterpartText(): string
+    {
+        $declaration = $this->declaration;
+        $name = $this->data['with']
+            ?? $declaration->restitution()?->otherSide($declaration)?->user?->name;
+        if (! $name) {
+            return '';
+        }
+
+        return ($declaration->type === DeclarationType::Lost ? ' — objet rendu par ' : ' — objet rendu à ').$name;
     }
 
     /** " — motif : ..." pour une intervention de l'équipe */

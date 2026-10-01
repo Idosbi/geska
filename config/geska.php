@@ -8,6 +8,9 @@
 | types, statuts...) sont des Enums dans app/Enums.
 */
 
+// Villes, marques, délais, email de contact et FAQ sont modifiables depuis
+// l'admin (Réglages) : les valeurs enregistrées en base remplacent celles-ci
+// au démarrage (App\Support\Settings).
 return [
 
     // Les 13 chefs-lieux de région du Burkina Faso : liste unique utilisée
@@ -23,10 +26,21 @@ return [
     // Restitution sans confirmation depuis ce nombre de jours : « bloquée » (mini-admin)
     'restitution_stale_days' => 14,
 
+    // Déclaration supprimée par l'équipe : restaurable depuis la corbeille pendant
+    // ce nombre de jours, puis effacée pour de bon
+    'trash_days' => 30,
+
     // Marques proposées dans le formulaire de déclaration (saisie libre possible)
     'brands' => [
         'phone' => ['Tecno', 'Infinix', 'Itel', 'Samsung', 'Apple', 'Xiaomi', 'Huawei', 'Oppo', 'Realme', 'Nokia'],
         'computer' => ['HP', 'Dell', 'Lenovo', 'Apple', 'Asus', 'Acer', 'Toshiba', 'Microsoft', 'MSI'],
+    ],
+
+    // Géolocalisation approximative d'une adresse IP : ville d'où un numéro a été
+    // vérifié, indiquée au déclarant (App\Support\IpLocation). {ip} est remplacé par
+    // l'adresse ; la réponse JSON doit contenir un champ "city". Vide = désactivé.
+    'geoip' => [
+        'url' => env('GESKA_GEOIP_URL', 'https://ipwho.is/{ip}'),
     ],
 
     // Coordonnées publiques de l'équipe (pied de page, page Contact)

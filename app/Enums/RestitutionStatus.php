@@ -2,9 +2,9 @@
 
 namespace App\Enums;
 
-/** Restitution à double validation (section 7) */
+/** Restitution, confirmée par le seul propriétaire de la perte (section 7) */
 enum RestitutionStatus: string
 {
-    case Pending = 'pending';     // au moins une partie n'a pas encore confirmé
-    case Completed = 'completed'; // les deux parties ont confirmé la remise
+    case Pending = 'pending';     // le propriétaire n'a pas encore confirmé avoir récupéré son objet
+    case Completed = 'completed'; // il a confirmé (ou l'équipe a clôturé à sa place)
 }

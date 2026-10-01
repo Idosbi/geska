@@ -13,7 +13,8 @@ use Illuminate\Support\Carbon;
 /**
  * Au déclarant : quelqu'un a vérifié le numéro de son objet (docs/regles-et-parcours.md,
  * sections 8 et 10). Jamais l'identité du consultant — seulement s'il était connecté
- * ou non ; au plus une fois par 24 h pour un même consultant.
+ * ou non, et la ville approximative ; au plus une fois par 24 h pour un même
+ * consultant. Urgente pour un objet perdu ou volé : il est peut-être revendu.
  */
 class ObjectConsulted extends Notification
 {
@@ -21,6 +22,8 @@ class ObjectConsulted extends Notification
         public readonly Declaration $declaration,
         public readonly Carbon $consultedAt,
         public readonly bool $anonymous = false,
+        public readonly ?string $city = null,
+        public readonly bool $urgent = false,
     ) {
     }
 
@@ -33,15 +36,20 @@ class ObjectConsulted extends Notification
     }
 
     /**
-     * @return array{title: string, message: string, link: string, declaration_id: int}
+     * @return array{title: string, message: string, link: string, declaration_id: int, urgent: bool}
      */
     public function toArray(object $notifiable): array
     {
         return [
-            'title' => $this->declaration->type === DeclarationType::Found ? 'Un objet que vous avez déclaré a été vérifié' : 'Votre objet a été vérifié',
+            'title' => match (true) {
+                $this->urgent => 'Alerte : votre objet perdu vient d\'être vérifié',
+                $this->declaration->type === DeclarationType::Found => 'Un objet que vous avez déclaré a été vérifié',
+                default => 'Votre objet a été vérifié',
+            },
             'message' => $this->message(),
             'link' => Space::route('declarations.show', $this->declaration, false, $notifiable),
             'declaration_id' => $this->declaration->id,
+            'urgent' => $this->urgent,
         ];
     }
 
@@ -50,7 +58,9 @@ class ObjectConsulted extends Notification
         return (new MailMessage)
             ->subject('GesKa — '.$this->toArray($notifiable)['title'])
             ->line($this->message())
-            ->line("Si quelqu'un détient cet objet, il peut vous écrire depuis GesKa.")
+            ->line($this->urgent
+                ? "Quelqu'un l'a peut-être en main ou se le voit proposer à la vente. S'il vous écrit depuis GesKa, son message arrivera dans votre boîte de réception."
+                : "Si quelqu'un détient cet objet, il peut vous écrire depuis GesKa.")
             ->action('Voir l\'objet', Space::route('declarations.show', $this->declaration, for: $notifiable))
             ->salutation("L'équipe GesKa");
     }
@@ -59,6 +69,7 @@ class ObjectConsulted extends Notification
     {
         return 'Le numéro de « '.$this->declaration->title.' » a été vérifié par '
             .($this->anonymous ? 'un visiteur non connecté' : 'un utilisateur de GesKa')
+            .($this->city ? ', depuis '.$this->city : '')
             .', le '.$this->consultedAt->isoFormat('D MMMM YYYY [à] HH[h]mm').'.';
     }
 }
