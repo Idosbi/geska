@@ -142,7 +142,7 @@
                             <x-input-error :messages="$contactErrors->get('sender_email')" class="mt-2" />
                         </div>
                     @else
-                        <p class="text-sm text-gray-500">La réponse arrivera à <strong>{{ $user->email }}</strong>.</p>
+                        <p class="text-sm text-gray-500">La réponse arrivera dans votre <strong>boîte de réception</strong> GesKa.</p>
                     @endguest
                     <div>
                         <x-input-label for="message" value="Votre message *" />
@@ -153,7 +153,7 @@
                     </div>
                     <p class="text-xs text-gray-500 bg-gray-50 rounded-xl p-3 flex items-start gap-2">
                         <x-lucide name="shield" class="w-4 h-4 flex-shrink-0 text-gray-400" />
-                        <span>Votre message est transmis par GesKa. Vous ne verrez pas les coordonnées du déclarant : il vous répondra par email.</span>
+                        <span>Votre message est transmis par GesKa et la conversation s'y poursuit : ni vous ni le déclarant ne voyez l'email de l'autre.{{ $user ? '' : ' Sa réponse vous sera relayée par email.' }}</span>
                     </p>
                 </div>
                 <div class="px-6 pb-6 flex gap-3">

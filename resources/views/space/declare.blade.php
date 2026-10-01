@@ -45,6 +45,22 @@
         $c->value => ['label' => $c->identifierLabel(), 'placeholder' => $c->identifierPlaceholder(), 'hint' => $hints[$c->value]],
     ]);
 
+    // Hors perte déclarée depuis une de ses fiches (numéro repris tel quel) : le numéro est vérifié dès la saisie
+    $checksNumber = $type && ! $fromMine;
+
+    // Remplissage par étapes. Après un refus du serveur, on rouvre l'étape du premier champ en erreur.
+    $stepLabels = [
+        'id' => 'Identification',
+        'details' => 'Description',
+        'where' => 'Lieu et date',
+    ];
+    $errorStep = match (true) {
+        $errors->hasAny(['category', 'identifier', 'id_document_type']) => 'id',
+        $errors->hasAny(['brand', 'model', 'description', 'photo']) => 'details',
+        $errors->hasAny(['event_date', 'city', 'location']) && ! $isMine => 'where',
+        default => 'id',
+    };
+
     $source = $fromMine ?? $fromLost;
     $selectedCategory = old('category', $source?->category->value);
     $inputClass = 'block mt-1 w-full border-gray-300 rounded-xl shadow-sm focus:border-brand-500 focus:ring-brand-500';
@@ -105,7 +121,63 @@
                          const response = await fetch(@js(route('citizen.declare.lookup-mine')) + '?' + params, { headers: { Accept: 'application/json' } });
                          if (response.ok) this.mineMatch = (await response.json()).match;
                      },
-                 }">
+                     // Numéro vérifié dès la saisie et au bouton « Suivant » : mal formé, ou déjà revendiqué par un autre compte
+                     conflict: null,
+                     numberError: null,
+                     contactAction: @js(route('browse.contact', '__ID__')),
+                     number() { return (this.isIdDocument ? this.$refs.documentNumber : this.$refs.identifier).value },
+                     async checkNumber() {
+                         const identifier = this.number();
+                         this.conflict = null;
+                         this.numberError = null;
+                         if (! @js($checksNumber) || ! identifier.trim() || ! this.category) return;
+                         const params = new URLSearchParams({ type: @js($type->value), category: this.category, identifier, id_document_type: this.$refs.documentType.value });
+                         try {
+                             const response = await fetch(@js(space_route('declare.check-number')) + '?' + params, { headers: { Accept: 'application/json' } });
+                             if (! response.ok) return; // limite de fréquence : le serveur revérifie à l'enregistrement
+                             const data = await response.json();
+                             this.conflict = data.conflict;
+                             this.numberError = data.error ?? null;
+                         } catch (e) {}
+                     },
+
+                     // Remplissage par étapes : identification, puis description, puis lieu et date
+                     step: @js($errorStep),
+                     checking: false,
+                     photoMissing: false,
+                     labels: @js($stepLabels),
+                     get steps() { return ['id', ...(this.isIdDocument ? [] : ['details']), ...(@js(! $isMine) ? ['where'] : [])] },
+                     get stepIndex() { return Math.max(0, this.steps.indexOf(this.step)) },
+                     get isLast() { return this.stepIndex === this.steps.length - 1 },
+                     get blocked() { return !! (this.numberError || (this.conflict && this.conflict.blocking)) },
+                     // Champs de l'étape affichée : le navigateur signale le premier qui manque
+                     validStep() {
+                         this.photoMissing = false;
+                         for (const field of this.$root.querySelectorAll('[data-form-step=' + this.step + '] :is(input, select, textarea)')) {
+                             if (field.disabled || field.getAttribute('form') || field.checkValidity()) continue;
+                             if (field.type === 'file') this.photoMissing = true; else field.reportValidity();
+                             return false;
+                         }
+                         return true;
+                     },
+                     async next() {
+                         if (! this.validStep()) return;
+                         if (this.step === 'id') {
+                             this.checking = true;
+                             await this.checkNumber();
+                             this.checking = false;
+                             if (this.blocked) return;
+                         }
+                         this.go(this.steps[this.stepIndex + 1]);
+                     },
+                     prev() { this.go(this.steps[this.stepIndex - 1]) },
+                     // Nouvelle étape, ramenée en haut de l'écran. Défilement immédiat : animé, il retardait l'affichage de l'étape.
+                     go(step) {
+                         this.step = step;
+                         this.$nextTick(() => this.$root.scrollIntoView({ block: 'start' }));
+                     },
+                 }"
+                 x-init="$watch('category', () => { step = 'id'; checkNumber() }); $nextTick(() => checkNumber())">
                 <h2 class="text-xl font-bold text-gray-800 mb-1">{{ $types[$type->value]['title'] }}</h2>
                 <p class="text-gray-500 text-sm mb-8">{{ $types[$type->value]['intro'] }}</p>
 
@@ -138,7 +210,9 @@
                     </div>
                 @endif
 
+                {{-- Entrée dans un champ : passe à l'étape suivante au lieu d'envoyer un formulaire incomplet --}}
                 <form method="POST" action="{{ space_route('declare.store') }}" enctype="multipart/form-data" class="space-y-6"
+                      @keydown.enter="if ($event.target.tagName !== 'TEXTAREA' && ! isLast) { $event.preventDefault(); next() }"
                       @submit.prevent="$store.confirm.submit($el, {
                           title: @js($isMine ? 'Enregistrer cet objet comme le vôtre ?' : 'Publier cette déclaration ?'),
                           message: 'Vérifiez vos informations : le numéro ne pourra plus être modifié ensuite.',
@@ -153,6 +227,21 @@
                         <input type="hidden" name="from_lost_id" value="{{ $fromLost->id }}">
                     @endif
 
+                    {{-- Étapes : le numéro est vérifié avant de remplir la suite --}}
+                    <ol class="flex items-center gap-2 text-sm" aria-label="Étapes de la déclaration" data-stepper>
+                        <template x-for="(key, index) in steps" :key="key">
+                            <li class="flex items-center gap-2" :class="index < steps.length - 1 ? 'flex-1' : ''">
+                                <span class="w-7 h-7 rounded-full flex items-center justify-center text-xs font-semibold flex-shrink-0 transition-colors"
+                                      :class="index < stepIndex ? 'bg-green-100 text-green-700' : (index === stepIndex ? 'bg-brand-500 text-white' : 'bg-gray-100 text-gray-400')"
+                                      x-text="index < stepIndex ? '✓' : index + 1"></span>
+                                <span class="hidden sm:inline whitespace-nowrap" :class="index === stepIndex ? 'font-semibold text-gray-800' : 'text-gray-400'" x-text="labels[key]"></span>
+                                <span class="flex-1 h-px bg-gray-200" x-show="index < steps.length - 1"></span>
+                            </li>
+                        </template>
+                    </ol>
+
+                    {{-- ===== Étape 1 : identification (catégorie et numéro) ===== --}}
+                    <div data-form-step="id" x-show="step === 'id'" class="space-y-6">
                     {{-- Catégorie --}}
                     <div>
                         <x-input-label value="Catégorie *" />
@@ -176,7 +265,8 @@
                     <div x-show="isIdDocument" x-cloak class="grid md:grid-cols-2 gap-6">
                         <div>
                             <x-input-label for="id_document_type" value="Type de pièce *" />
-                            <select id="id_document_type" name="id_document_type" class="{{ $inputClass }}" required :disabled="! isIdDocument">
+                            <select id="id_document_type" name="id_document_type" class="{{ $inputClass }}" required :disabled="! isIdDocument"
+                                    x-ref="documentType" @change="checkNumber()">
                                 <option value="">Sélectionner</option>
                                 @foreach (IdDocumentType::cases() as $documentType)
                                     <option value="{{ $documentType->value }}" @selected(old('id_document_type') === $documentType->value)>{{ $documentType->label() }}</option>
@@ -187,13 +277,15 @@
                         <div>
                             <x-input-label for="document_number" value="Numéro de la pièce *" />
                             <input id="document_number" type="text" name="identifier" value="{{ old('identifier') }}" required maxlength="20" autocomplete="off"
-                                   class="{{ $inputClass }} uppercase" placeholder="Ex : B123456789" :disabled="! isIdDocument">
+                                   class="{{ $inputClass }} uppercase" placeholder="Ex : B123456789" :disabled="! isIdDocument"
+                                   x-ref="documentNumber" @change="checkNumber()">
+                            <p class="text-sm text-red-600 mt-2" x-show="numberError && isIdDocument" x-text="numberError" data-number-error></p>
                             <x-input-error :messages="$errors->get('identifier')" class="mt-2" />
                         </div>
                     </div>
 
-                    {{-- Téléphone / ordinateur : numéro, puis marque et modèle --}}
-                    <div x-show="! isIdDocument" class="space-y-6">
+                    {{-- Téléphone / ordinateur : numéro --}}
+                    <div x-show="! isIdDocument">
                         <div>
                             <label for="identifier" class="block font-medium text-sm text-gray-700">
                                 <span x-text="category && fields[category] ? fields[category].label : 'IMEI / adresse MAC'"></span>{{ $isMine ? ' *' : '' }}
@@ -203,9 +295,14 @@
                                    @readonly($fromMine) maxlength="64" autocomplete="off"
                                    @class([$inputClass, 'bg-gray-50 text-gray-500' => $fromMine])
                                    :placeholder="category && fields[category] ? fields[category].placeholder : 'Choisissez d\'abord une catégorie'"
-                                   :disabled="isIdDocument"
-                                   @if ($type === DeclarationType::Lost && ! $fromMine && ! $isAuthority) @change="lookupMine($event.target.value)" @endif>
+                                   :disabled="isIdDocument" x-ref="identifier"
+                                   @if ($type === DeclarationType::Lost && ! $fromMine && ! $isAuthority)
+                                       @change="lookupMine($event.target.value); checkNumber()"
+                                   @elseif ($checksNumber)
+                                       @change="checkNumber()"
+                                   @endif>
                             <p class="text-xs text-gray-400 mt-1.5" x-show="category && fields[category] && fields[category].hint" x-text="category && fields[category] ? fields[category].hint : ''"></p>
+                            <p class="text-sm text-red-600 mt-2" x-show="numberError && ! isIdDocument" x-text="numberError" data-number-error></p>
                             <x-input-error :messages="$errors->get('identifier')" class="mt-2" />
 
                             {{-- Perte : ce numéro correspond à une de mes fiches "C'est à moi" --}}
@@ -219,8 +316,63 @@
                                     </a>
                                 </div>
                             </template>
-                        </div>
 
+                            {{-- Numéro déjà revendiqué par un autre compte (section 8) : vérifier, écrire à l'autre, ou s'adresser aux autorités --}}
+                            <template x-if="conflict && conflict.blocking">
+                                <div class="mt-3 rounded-xl bg-red-50 border border-red-200 p-4 text-sm" data-number-conflict role="alert">
+                                    <p class="font-semibold text-red-800 flex items-start gap-2">
+                                        <x-lucide name="triangle-alert" class="w-5 h-5 flex-shrink-0 text-red-600" />
+                                        <span x-text="conflict.state === 'lost'
+                                            ? 'Ce numéro est déclaré perdu ou volé par un autre utilisateur.'
+                                            : 'Cet appareil est déjà enregistré comme la propriété d\'un autre utilisateur.'"></span>
+                                    </p>
+                                    <ol class="mt-3 space-y-3 text-red-900">
+                                        <li class="flex gap-2">
+                                            <span class="font-semibold">1.</span>
+                                            <span><strong>Vérifiez votre numéro</strong> : une erreur sur un seul chiffre suffit. Corrigez-le ci-dessus si besoin.</span>
+                                        </li>
+                                        <li class="flex gap-2">
+                                            <span class="font-semibold">2.</span>
+                                            <div class="flex-1 min-w-0">
+                                                <span x-text="conflict.state === 'lost'
+                                                    ? 'Si vous avez cet appareil en main, prévenez son propriétaire :'
+                                                    : 'S\'il est exact, écrivez à cette personne pour lui signaler que cet appareil est le vôtre :'"></span>
+                                                {{-- Champs du formulaire « conflict-contact », placé hors de celui de la déclaration --}}
+                                                <textarea name="message" form="conflict-contact" rows="3" minlength="10" maxlength="2000" required
+                                                          class="block mt-2 w-full border-red-200 rounded-xl shadow-sm focus:border-red-400 focus:ring-red-400 text-sm resize-none text-gray-800"
+                                                          placeholder="Votre message (vos coordonnées ne lui sont pas communiquées)..."></textarea>
+                                                <button type="submit" form="conflict-contact" data-conflict-contact
+                                                        class="mt-2 px-4 py-2 rounded-xl bg-white border border-red-200 text-red-700 text-sm font-semibold inline-flex items-center gap-1.5 hover:bg-red-100">
+                                                    <x-lucide name="message-circle" class="w-4 h-4" />
+                                                    <span x-text="conflict.state === 'lost' ? 'Prévenir son propriétaire' : 'Écrire au propriétaire'"></span>
+                                                </button>
+                                            </div>
+                                        </li>
+                                        <li class="flex gap-2" x-show="conflict.state !== 'lost'">
+                                            <span class="font-semibold">3.</span>
+                                            <span>Si cet appareil est bien le vôtre, <strong>adressez-vous à la police ou à la gendarmerie</strong> avec votre preuve d'achat : elles seules peuvent établir à qui il appartient.</span>
+                                        </li>
+                                    </ol>
+                                    <p class="mt-3 text-xs text-red-700">La déclaration ne peut pas être {{ $isMine ? 'enregistrée' : 'publiée' }} avec ce numéro.</p>
+                                </div>
+                            </template>
+
+                            {{-- Autorité : son signalement officiel retirera la fiche du détenteur --}}
+                            <template x-if="conflict && ! conflict.blocking">
+                                <div class="mt-3 flex items-start gap-3 rounded-xl bg-indigo-50 border border-indigo-200 p-4 text-sm text-indigo-900" data-number-conflict="authority">
+                                    <x-lucide name="shield-alert" class="w-5 h-5 flex-shrink-0 text-indigo-600" />
+                                    <p>
+                                        Cet appareil est enregistré dans « C'est à moi » par <strong x-text="conflict.owner"></strong>.
+                                        En publiant ce signalement, sa fiche sera retirée de ses objets et il sera invité à se présenter à votre service.
+                                    </p>
+                                </div>
+                            </template>
+                        </div>
+                    </div>
+                    </div>
+
+                    {{-- ===== Étape 2 : description (marque, modèle, description, photo) — pas pour une pièce d'identité ===== --}}
+                    <div data-form-step="details" x-show="step === 'details'" x-cloak>
                         <div class="grid md:grid-cols-2 gap-6">
                             <div>
                                 <x-input-label for="brand" value="Marque *" />
@@ -251,8 +403,9 @@
                         </div>
                     </div>
 
-                    {{-- Date, ville, lieu (pas pour "C'est à moi") --}}
+                    {{-- ===== Étape 3 : date, ville, lieu (pas pour "C'est à moi") ===== --}}
                     @unless ($isMine)
+                        <div data-form-step="where" x-show="step === 'where'" x-cloak class="space-y-6">
                         <div class="grid md:grid-cols-2 gap-6">
                             <div>
                                 <x-input-label for="event_date" :value="$type === DeclarationType::Lost ? 'Date de la perte *' : 'Date de la découverte *'" />
@@ -278,10 +431,11 @@
                             <input id="location" type="text" name="location" value="{{ old('location') }}" required maxlength="190" class="{{ $inputClass }}" placeholder="Ex : Grand Marché de Sankaryaré">
                             <x-input-error :messages="$errors->get('location')" class="mt-2" />
                         </div>
+                        </div>
                     @endunless
 
-                    {{-- Description et photo (pas pour une pièce d'identité) --}}
-                    <div x-show="! isIdDocument" class="space-y-6">
+                    {{-- Étape 2, suite : description et photo --}}
+                    <div data-form-step="details" x-show="step === 'details'" x-cloak class="space-y-6">
                         <div>
                             <x-input-label for="description" :value="$isMine ? 'Description / preuve de possession' : 'Description détaillée *'" />
                             <textarea id="description" name="description" rows="4" maxlength="2000" @required(! $isMine) :disabled="isIdDocument"
@@ -302,28 +456,47 @@
                                        @required($isMine) :disabled="isIdDocument" @change="previewPhoto($event)">
                                 <img x-show="photoPreview" :src="photoPreview" alt="" class="w-16 h-16 rounded-xl object-cover border border-gray-200" style="display: none">
                             </div>
+                            <p class="text-sm text-red-600 mt-2" x-show="photoMissing" x-cloak>Ajoutez la photo de preuve de possession pour continuer.</p>
                             <x-input-error :messages="$errors->get('photo')" class="mt-2" />
                         </div>
                     </div>
 
                     {{-- Coordonnées : toujours celles du compte, jamais saisies ici --}}
-                    <p class="text-sm text-gray-500 flex items-start gap-2">
+                    <p class="text-sm text-gray-500 flex items-start gap-2" x-show="isLast" x-cloak>
                         <x-lucide name="info" class="w-4 h-4 mt-0.5 flex-shrink-0 text-gray-400" />
                         <span>Vos coordonnées (nom, téléphone, email) sont reprises de votre compte.</span>
                     </p>
                     <x-input-error :messages="$errors->get('from_mine_id')" />
                     <x-input-error :messages="$errors->get('from_lost_id')" />
 
+                    {{-- Annuler / Précédent · Suivant / Publier (à la dernière étape seulement) --}}
                     <div class="flex flex-col-reverse sm:flex-row gap-3 pt-2">
-                        <a href="{{ route($cancelRoute) }}" class="flex-1 py-3 rounded-xl border border-gray-300 text-gray-600 font-semibold hover:bg-gray-50 transition-colors text-center">
+                        <a href="{{ route($cancelRoute) }}" x-show="stepIndex === 0"
+                           class="flex-1 py-3 rounded-xl border border-gray-300 text-gray-600 font-semibold hover:bg-gray-50 transition-colors text-center">
                             Annuler
                         </a>
-                        <x-primary-button class="flex-1">
+                        <button type="button" @click="prev()" x-show="stepIndex > 0" x-cloak data-prev
+                                class="flex-1 py-3 rounded-xl border border-gray-300 text-gray-600 font-semibold hover:bg-gray-50 transition-colors inline-flex items-center justify-center gap-1.5">
+                            <x-lucide name="chevron-left" class="w-4 h-4" /> Précédent
+                        </button>
+                        <button type="button" @click="next()" x-show="! isLast" :disabled="checking || blocked" data-next
+                                class="flex-1 py-3 rounded-xl bg-gradient-to-br from-brand-500 to-brand-600 text-white font-semibold inline-flex items-center justify-center gap-1.5 hover:shadow-lg hover:shadow-brand-500/30 transition disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:shadow-none">
+                            <span x-text="checking ? 'Vérification du numéro...' : 'Suivant'">Suivant</span> <x-lucide name="chevron-right" class="w-4 h-4" />
+                        </button>
+                        <x-primary-button class="flex-1 disabled:opacity-50 disabled:cursor-not-allowed" x-show="isLast" x-cloak ::disabled="blocked" data-submit>
                             <x-lucide :name="$isMine ? 'badge-check' : 'send'" class="w-4 h-4" />
                             {{ $isMine ? 'Enregistrer ma propriété' : 'Publier la déclaration' }}
                         </x-primary-button>
                     </div>
                 </form>
+
+                {{-- Message à la personne qui a déjà déclaré ce numéro : ouvre une conversation (section 9) --}}
+                @if ($checksNumber)
+                    <form id="conflict-contact" method="POST" :action="conflict ? contactAction.replace('__ID__', conflict.id) : '#'">
+                        @csrf
+                    </form>
+                    <x-input-error :messages="$errors->getBag('contact')->all()" class="mt-4" />
+                @endif
             </div>
         @endif
     </div>

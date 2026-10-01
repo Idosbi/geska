@@ -127,7 +127,9 @@ final class VerificationResult
         return match (true) {
             $d->type === DeclarationType::Mine => 'Cet objet a déjà un propriétaire enregistré dans notre base de données.',
             $this->isFound() => 'Déclaré trouvé'.($where ? ' à '.$where : '').". Si c'est le vôtre, laissez un message à la personne qui l'a trouvé.",
-            default => 'Déclaré perdu ou volé'.($where ? ' à '.$where : '').'.',
+            // Signalé par une autorité : le nom du service donne son poids au signalement
+            default => 'Déclaré perdu ou volé'.($where ? ' à '.$where : '').'.'
+                .($d->is_official ? ' Signalement officiel de '.$d->user->name.'.' : ''),
         };
     }
 }

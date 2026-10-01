@@ -13,6 +13,7 @@ use App\Models\Restitution;
 use App\Models\User;
 use App\Notifications\RestitutionCompleted;
 use App\Notifications\RestitutionModerated;
+use App\Notifications\RestitutionReminder;
 use App\Notifications\RestitutionStarted;
 use App\Support\Space;
 use Illuminate\Support\Facades\DB;
@@ -154,6 +155,7 @@ final class RestitutionService
         $lost = $restitution->lostDeclaration->fresh();
         $found = $restitution->foundDeclaration;
         $message = trim((string) $message) ?: null;
+        $note = null;
 
         if ($message) {
             $note = new ContactMessage([
@@ -169,10 +171,43 @@ final class RestitutionService
         $lost->user->notify(new RestitutionCompleted($lost->title, $this->ownerLink($lost)));
         $found->user->notify(new RestitutionCompleted(
             $found->title,
-            $message ? Space::route('inbox', ['onglet' => 'messages'], false, $found->user) : Space::route('returned', [], false, $found->user),
+            // Avec un mot du propriétaire : la notification ouvre la conversation, où l'on peut lui répondre
+            $note ? Space::route('inbox', ['ouvrir' => 'm-'.$note->id], false, $found->user) : Space::route('returned', [], false, $found->user),
             byOwner: true,
             ownerMessage: $message,
         ));
+    }
+
+    /**
+     * Rappels aux propriétaires qui n'ont pas confirmé avoir récupéré leur objet
+     * (commande planifiée geska:remind-restitutions). Un rappel par palier de
+     * `geska.restitution_reminder_days` franchi ; un seul à la fois, même si
+     * plusieurs paliers sont passés d'un coup.
+     *
+     * @return int nombre de rappels envoyés
+     */
+    public function remindOwners(): int
+    {
+        $days = config('geska.restitution_reminder_days');
+        $sent = 0;
+
+        Restitution::where('status', RestitutionStatus::Pending)
+            ->with('lostDeclaration.user')
+            ->get()
+            ->each(function (Restitution $restitution) use ($days, &$sent) {
+                $lost = $restitution->lostDeclaration;
+                $passed = count(array_filter($days, fn (int $day) => $restitution->ageInDays() >= $day));
+
+                if ($passed <= $restitution->reminders_sent || ! $lost || $lost->trashed() || $lost->user->isSuspended()) {
+                    return;
+                }
+
+                $lost->user->notify(new RestitutionReminder($restitution));
+                $restitution->forceFill(['reminders_sent' => $passed])->save();
+                $sent++;
+            });
+
+        return $sent;
     }
 
     /**
@@ -246,7 +281,8 @@ final class RestitutionService
 
         if ($lost->mineDeclaration) {
             $lost->mineDeclaration->forceFill(['status' => DeclarationStatus::Owned])->save();
-        } elseif ($lost->user->isCitizen() && $lost->category !== Category::IdDocument && $lost->identifier && $lost->photo_path) {
+        } elseif ($lost->user->isCitizen() && $lost->category !== Category::IdDocument && $lost->identifier && $lost->photo_path
+            && ! Declaration::registeredByAnother($lost->category, $lost->identifier, $lost->user)) { // jamais deux fiches pour un numéro
             $record = $this->lossRecovery->createRecordFromLoss($lost, $lost->identifier);
             $record->recordEvent(DeclarationEventType::RegisteredAsMine, $lost->user);
         }

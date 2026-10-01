@@ -7,8 +7,10 @@ use App\Enums\DeclarationEventType;
 use App\Enums\DeclarationStatus;
 use App\Enums\DeclarationType;
 use App\Enums\IdDocumentType;
+use App\Models\AdminAction;
 use App\Models\Declaration;
 use App\Models\User;
+use App\Notifications\OfficialTheftReported;
 use App\Support\Identifier;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -89,8 +91,40 @@ final class CreateDeclaration
         });
 
         $this->matchFinder->findAndNotify($declaration);
+        $this->withdrawRecords($declaration);
 
         return $declaration;
+    }
+
+    /**
+     * Signalement officiel « perdu / volé » d'une autorité sur un numéro qu'un autre
+     * compte a enregistré dans "C'est à moi" (section 8) : sa fiche est retirée de
+     * ses objets et il est invité à se présenter au service. GesKa ne juge pas à qui
+     * l'appareil appartient ; la fiche part à la corbeille de l'admin, restaurable
+     * si le service s'est trompé de numéro. Une fiche déjà déclarée perdue par son
+     * propriétaire n'est pas touchée (c'est peut-être sa propre plainte).
+     */
+    private function withdrawRecords(Declaration $official): void
+    {
+        $authority = $official->user;
+        if (! $authority->isAuthority() || $official->type !== DeclarationType::Lost || ! $official->identifier) {
+            return;
+        }
+
+        Declaration::ofType(DeclarationType::Mine)
+            ->with('user')
+            ->where('category', $official->category)
+            ->where('identifier', $official->identifier)
+            ->where('status', DeclarationStatus::Owned)
+            ->where('user_id', '!=', $authority->id)
+            ->get()
+            ->each(function (Declaration $record) use ($official, $authority) {
+                $record->forceFill(['deletion_reason' => "Déclaré volé par {$authority->name} (signalement officiel n° {$official->id})"])->save();
+                $record->delete(); // corbeille : photo de preuve conservée tant qu'elle est restaurable
+
+                AdminAction::record('declaration.official_theft', "« {$record->title} » (n° {$record->id}) de {$record->user->name}", "Déclaré volé par {$authority->name} — signalement n° {$official->id}");
+                $record->user->notify(new OfficialTheftReported($record, $authority));
+            });
     }
 
     private function ownedRecord(User $user, Category $category, ?string $identifier): ?Declaration

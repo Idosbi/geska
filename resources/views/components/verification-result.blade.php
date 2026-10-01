@@ -64,7 +64,7 @@
                 </div>
             </div>
 
-            {{-- Fenêtre « Laisser un message » : relayé par GesKa, le déclarant répondra par email --}}
+            {{-- Fenêtre « Laisser un message » : ouvre une conversation sur GesKa (section 9) --}}
             <div x-show="messageOpen" x-transition.opacity style="display: none" @keydown.escape.window="messageOpen = false"
                  class="fixed inset-0 z-[80] flex items-center justify-center p-4 bg-gray-900/60" @click.self="messageOpen = false" role="dialog" aria-modal="true">
                 <form method="POST" action="{{ route('browse.contact', $d) }}" class="bg-white rounded-2xl shadow-2xl max-w-md w-full max-h-[90vh] overflow-y-auto text-left">
@@ -92,7 +92,7 @@
                                 <x-input-error :messages="$contactErrors->get('sender_email')" class="mt-2" />
                             </div>
                         @else
-                            <p class="text-sm text-gray-500">La réponse arrivera à <strong>{{ $user->email }}</strong>.</p>
+                            <p class="text-sm text-gray-500">La réponse arrivera dans votre <strong>boîte de réception</strong> GesKa.</p>
                         @endguest
                         <div>
                             <x-input-label for="message" value="Votre message *" />
@@ -103,7 +103,7 @@
                         </div>
                         <p class="text-xs text-gray-500 bg-gray-50 rounded-xl p-3 flex items-start gap-2">
                             <x-lucide name="shield" class="w-4 h-4 flex-shrink-0 text-gray-400" />
-                            <span>Votre message est transmis par GesKa. Vous ne verrez pas les coordonnées du déclarant : il vous répondra par email.</span>
+                            <span>Votre message est transmis par GesKa et la conversation s'y poursuit : ni vous ni le déclarant ne voyez l'email de l'autre.{{ $user ? '' : ' Sa réponse vous sera relayée par email.' }}</span>
                         </p>
                     </div>
                     <div class="px-6 pb-6 flex gap-3">

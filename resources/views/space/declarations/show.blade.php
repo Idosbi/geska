@@ -157,6 +157,9 @@
                                     </p>
                                 </div>
                             </div>
+                            @if ($circulating)
+                                <x-safety-advice class="mt-3" />
+                            @endif
                         @endif
 
                         {{-- Actions permises : en bas des détails, donc avant l'historique sur mobile --}}

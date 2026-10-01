@@ -26,6 +26,10 @@ return [
     // Restitution sans confirmation depuis ce nombre de jours : « bloquée » (mini-admin)
     'restitution_stale_days' => 14,
 
+    // Restitution en cours : jours (depuis son lancement) où le propriétaire reçoit un
+    // rappel de confirmer qu'il a récupéré son objet. Au-delà, c'est l'admin qui intervient.
+    'restitution_reminder_days' => [3, 7],
+
     // Déclaration supprimée par l'équipe : restaurable depuis la corbeille pendant
     // ce nombre de jours, puis effacée pour de bon
     'trash_days' => 30,

@@ -56,7 +56,10 @@ final class LossRecovery
         }
 
         $record = $loss->mineDeclaration;
-        $needsNewRecord = ! $record && $loss->category !== Category::IdDocument && $user->isCitizen();
+        // Pas de fiche sur un numéro qu'un autre compte a déjà enregistré : la perte est
+        // close, mais l'objet ne devient pas "à moi" (un objet n'a qu'un propriétaire)
+        $needsNewRecord = ! $record && $loss->category !== Category::IdDocument && $user->isCitizen()
+            && ! ($loss->identifier && Declaration::registeredByAnother($loss->category, $loss->identifier, $user));
 
         // Fiche à créer : il faut un numéro et une photo de preuve (règles de C'est à moi)
         if ($needsNewRecord) {

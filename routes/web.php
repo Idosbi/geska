@@ -18,6 +18,7 @@ use App\Http\Controllers\Citizen\OnboardingController;
 use App\Http\Controllers\Citizen\ProfileController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\Public\BrowseController;
+use App\Http\Controllers\Public\ConversationController;
 use App\Http\Controllers\Public\HomeController;
 use App\Http\Controllers\Public\PageController;
 use App\Http\Controllers\Public\VerifyController;
@@ -32,17 +33,26 @@ use App\Http\Controllers\Space\SupportController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
+/*
+| Limites de fréquence : chaque `throttle:max,minutes,nom` a son propre compteur.
+| Sans nom, toutes les limites d'un même utilisateur partageraient un seul compteur
+| (vérifier un numéro plusieurs fois empêcherait ensuite d'écrire au déclarant).
+*/
+
 // Site public (docs/regles-et-parcours.md, section 13)
 Route::get('/', HomeController::class)->name('home');
 // 20 vérifications par minute : on ne doit pas pouvoir énumérer les numéros
-Route::get('/verifier', VerifyController::class)->middleware('throttle:20,1')->name('verify');
+Route::get('/verifier', VerifyController::class)->middleware('throttle:20,1,verify')->name('verify');
 Route::get('/parcourir', [BrowseController::class, 'index'])->name('browse');
 // 5 messages par 10 minutes : "Contacter" ne doit pas servir à spammer les déclarants
-Route::post('/parcourir/{declaration}/contacter', [BrowseController::class, 'contact'])->middleware('throttle:5,10')->name('browse.contact');
+Route::post('/parcourir/{declaration}/contacter', [BrowseController::class, 'contact'])->middleware('throttle:5,10,contact-declarant')->name('browse.contact');
+// Conversation d'un visiteur sans compte : lien signé reçu par email, valable pour ce fil seulement
+Route::get('/conversation/{message}', [ConversationController::class, 'show'])->middleware('signed')->name('conversation.show');
+Route::post('/conversation/{message}', [ConversationController::class, 'reply'])->middleware(['signed', 'throttle:5,10,conversation'])->name('conversation.reply');
 Route::get('/faq', [PageController::class, 'faq'])->name('faq');
 Route::get('/a-propos', [PageController::class, 'about'])->name('about');
 Route::get('/contact', [PageController::class, 'contact'])->name('contact');
-Route::post('/contact', [PageController::class, 'sendContact'])->middleware('throttle:5,10')->name('contact.send');
+Route::post('/contact', [PageController::class, 'sendContact'])->middleware('throttle:5,10,contact-team')->name('contact.send');
 
 // Lien générique "Mon espace" : renvoie vers l'espace du rôle connecté
 Route::get('/tableau-de-bord', function (Request $request) {
@@ -81,11 +91,15 @@ $sharedSpaceRoutes = function () {
     // Nouvelle déclaration
     Route::get('declarer', [DeclareController::class, 'create'])->name('declare');
     Route::post('declarer', [DeclareController::class, 'store'])->name('declare.store');
+    // Numéro déjà revendiqué par un autre compte ? Vérifié dès la saisie (20 par minute, comme /verifier)
+    Route::get('declarer/numero', [DeclareController::class, 'checkNumber'])->middleware('throttle:20,1,check-number')->name('declare.check-number');
 
     // Boîte de réception : notifications + messages reçus via "Contacter"
     Route::get('boite-de-reception', [InboxController::class, 'index'])->name('inbox');
     Route::post('messages/{message}/lu', [InboxController::class, 'markMessageRead'])->name('messages.read');
     Route::post('messages/{message}/signaler', [InboxController::class, 'reportMessage'])->name('messages.report');
+    // Répondre dans une conversation, sans quitter GesKa (20 réponses par 10 minutes)
+    Route::post('messages/{message}/repondre', [InboxController::class, 'reply'])->middleware('throttle:20,10,reply')->name('messages.reply');
     Route::get('messages', fn () => redirect(space_route('inbox', ['onglet' => 'messages']), 301)); // anciens liens
 
     // Paramètres : page d'accueil des rubriques, puis "Gérer mon compte"

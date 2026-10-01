@@ -9,10 +9,10 @@ use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
 /**
- * Au déclarant : quelqu'un l'a contacté depuis « Parcourir »
- * (docs/regles-et-parcours.md, sections 9 et 10). Par email, le message est
- * relayé avec Reply-To vers l'expéditeur : le déclarant répond directement,
- * sans que l'expéditeur n'ait jamais vu son adresse.
+ * Nouveau message dans une conversation (docs/regles-et-parcours.md, sections 9
+ * et 10) : au déclarant quand on le contacte ou qu'on lui répond, à la personne
+ * qui l'a contacté quand il répond. L'email relaie le texte sans aucune adresse
+ * (pas de Reply-To) : on répond sur GesKa, où la conversation reste privée.
  */
 class ContactMessageReceived extends Notification
 {
@@ -34,12 +34,14 @@ class ContactMessageReceived extends Notification
     public function toArray(object $notifiable): array
     {
         $message = $this->contactMessage;
+        $toDeclarant = $this->toDeclarant($notifiable);
 
         return [
-            'title' => 'Nouveau message au sujet de « '.$message->declaration->title.' »',
-            'message' => $message->sender_name.' vous a écrit depuis GesKa.',
-            'link' => Space::route('inbox', ['onglet' => 'messages'], false, $notifiable),
-            'contact_message_id' => $message->id,
+            'title' => ($toDeclarant ? 'Nouveau message' : 'Réponse').' au sujet de « '.$message->declaration->title.' »',
+            'message' => $this->author($notifiable).' vous a '.($toDeclarant ? 'écrit' : 'répondu').' sur GesKa.',
+            'link' => Space::route('inbox', ['ouvrir' => 'm-'.$this->threadId()], false, $notifiable),
+            // Premier message du fil : la cloche ouvre la conversation, et la lire marque cette notification lue
+            'contact_message_id' => $this->threadId(),
         ];
     }
 
@@ -48,12 +50,27 @@ class ContactMessageReceived extends Notification
         $message = $this->contactMessage;
 
         return (new MailMessage)
-            ->subject('GesKa — Message au sujet de « '.$message->declaration->title.' »')
-            ->replyTo($message->sender_email, $message->sender_name)
-            ->line($message->sender_name.' vous a écrit au sujet de votre déclaration « '.$message->declaration->title.' » :')
+            ->subject('GesKa — '.$this->toArray($notifiable)['title'])
+            ->line($this->author($notifiable).' vous a écrit au sujet de « '.$message->declaration->title.' » :')
             ->line('« '.$message->message.' »')
-            ->line('Répondez simplement à cet email : votre réponse lui parviendra directement.')
-            ->action('Voir mes messages', Space::route('inbox', ['onglet' => 'messages'], for: $notifiable))
+            ->action('Lire et répondre', Space::route('inbox', ['ouvrir' => 'm-'.$this->threadId()], for: $notifiable))
+            ->line('Ne répondez pas à cet email : répondez depuis GesKa, vos coordonnées y restent privées.')
             ->salutation("L'équipe GesKa");
+    }
+
+    private function threadId(): int
+    {
+        return $this->contactMessage->parent_id ?? $this->contactMessage->id;
+    }
+
+    private function toDeclarant(object $notifiable): bool
+    {
+        return $notifiable->id === $this->contactMessage->declaration->user_id;
+    }
+
+    /** Le déclarant voit le nom de celui qui lui écrit ; l'inverse jamais (section 9) */
+    private function author(object $notifiable): string
+    {
+        return $this->toDeclarant($notifiable) ? $this->contactMessage->sender_name : 'Le déclarant';
     }
 }

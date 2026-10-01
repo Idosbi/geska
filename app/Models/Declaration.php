@@ -118,11 +118,32 @@ class Declaration extends Model
      */
     public static function registeredByAnother(Category $category, string $identifier, User $user): bool
     {
+        return static::recordOfAnother($category, $identifier, $user) !== null;
+    }
+
+    /** Fiche "C'est à moi" d'un autre compte pour ce numéro (la plus ancienne), ou null */
+    public static function recordOfAnother(Category $category, string $identifier, User $user): ?self
+    {
         return static::ofType(DeclarationType::Mine)
             ->where('category', $category)
             ->where('identifier', Identifier::normalize($category, $identifier))
             ->where('user_id', '!=', $user->id)
-            ->exists();
+            ->oldest('id')
+            ->first();
+    }
+
+    /**
+     * Perte en cours déclarée par un autre compte pour ce numéro, ou null : on
+     * n'enregistre pas comme sien un objet que quelqu'un recherche (section 8).
+     */
+    public static function lossOfAnother(Category $category, string $identifier, User $user): ?self
+    {
+        return static::query()->activeLoss()
+            ->where('category', $category)
+            ->where('identifier', Identifier::normalize($category, $identifier))
+            ->where('user_id', '!=', $user->id)
+            ->oldest('id')
+            ->first();
     }
 
     /** Titre d'un téléphone / ordinateur : marque + modèle ("Apple iPhone 14 Pro") */

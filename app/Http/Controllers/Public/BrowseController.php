@@ -30,9 +30,9 @@ class BrowseController extends Controller
     }
 
     /**
-     * « Contacter » : le message est enregistré dans les Messages du déclarant
-     * et relayé par email (Reply-To vers l'expéditeur). Limité en fréquence
-     * (routes/web.php) contre le spam.
+     * « Contacter » : le message ouvre une conversation avec le déclarant, qui
+     * se poursuit sur GesKa sans échange d'adresse email (App\Services\Conversation).
+     * Limité en fréquence (routes/web.php) contre le spam.
      */
     public function contact(Request $request, Declaration $declaration, ObjectConsultation $consultation): RedirectResponse
     {
@@ -67,6 +67,8 @@ class BrowseController extends Controller
 
         $declaration->user->notify(new ContactMessageReceived($message));
 
-        return back()->with('status', 'Votre message a été transmis. La personne vous répondra par email.');
+        return back()->with('status', $user
+            ? 'Votre message a été transmis. La réponse arrivera dans votre boîte de réception.'
+            : 'Votre message a été transmis. La réponse vous sera relayée par email, sans que vos adresses soient échangées.');
     }
 }

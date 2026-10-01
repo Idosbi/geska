@@ -26,7 +26,7 @@ class ReportController extends Controller
             'pendingCount' => ContactMessage::pendingReport()->count(),
             'messages' => ContactMessage::query()
                 ->when($all, fn ($q) => $q->whereNotNull('reported_at'), fn ($q) => $q->pendingReport())
-                ->with(['sender', 'declaration' => fn ($q) => $q->withTrashed()->with('user')])
+                ->with(['sender', 'parent', 'declaration' => fn ($q) => $q->withTrashed()->with('user')])
                 ->latest('reported_at')
                 ->paginate(20)
                 ->withQueryString(),

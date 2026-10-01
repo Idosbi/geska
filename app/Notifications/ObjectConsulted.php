@@ -18,6 +18,18 @@ use Illuminate\Support\Carbon;
  */
 class ObjectConsulted extends Notification
 {
+    /**
+     * Conseils de sécurité joints à l'alerte urgente (objet perdu ou volé vérifié) :
+     * dans l'email, dans la notification ouverte et sur la page de l'objet
+     * (composant x-safety-advice).
+     */
+    public const ADVICE = [
+        "Si la personne vous écrit, répondez-lui depuis GesKa : vos coordonnées restent privées.",
+        "N'allez jamais seul à un rendez-vous pour récupérer l'objet, et choisissez un lieu public.",
+        "Ne payez jamais pour récupérer votre objet : c'est le signe d'une arnaque. Signalez le message à l'équipe.",
+        "S'il a été volé, prévenez la police ou la gendarmerie, avec le numéro de l'objet et la date de cette vérification.",
+    ];
+
     public function __construct(
         public readonly Declaration $declaration,
         public readonly Carbon $consultedAt,
@@ -55,12 +67,21 @@ class ObjectConsulted extends Notification
 
     public function toMail(object $notifiable): MailMessage
     {
-        return (new MailMessage)
+        $mail = (new MailMessage)
             ->subject('GesKa — '.$this->toArray($notifiable)['title'])
             ->line($this->message())
             ->line($this->urgent
                 ? "Quelqu'un l'a peut-être en main ou se le voit proposer à la vente. S'il vous écrit depuis GesKa, son message arrivera dans votre boîte de réception."
-                : "Si quelqu'un détient cet objet, il peut vous écrire depuis GesKa.")
+                : "Si quelqu'un détient cet objet, il peut vous écrire depuis GesKa.");
+
+        if ($this->urgent) {
+            $mail->line('**Que faire maintenant ?**');
+            foreach (self::ADVICE as $advice) {
+                $mail->line('• '.$advice);
+            }
+        }
+
+        return $mail
             ->action('Voir l\'objet', Space::route('declarations.show', $this->declaration, for: $notifiable))
             ->salutation("L'équipe GesKa");
     }

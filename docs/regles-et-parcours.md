@@ -203,8 +203,10 @@ validation (décision du 1er octobre 2026).
    Le trouveur n'a rien à confirmer.
 4. Aussitôt : les deux déclarations passent `returned`, la fiche C'est à moi éventuelle
    redevient « À moi », les deux parties sont notifiées.
-5. Si le propriétaire ne revient jamais confirmer, la restitution reste en cours : l'admin
-   peut la clôturer ou l'annuler (section 14, « Restitutions bloquées »).
+5. Si le propriétaire oublie de confirmer, il reçoit un **rappel** après 3 jours, puis 7
+   (`geska.restitution_reminder_days`, commande planifiée `geska:remind-restitutions`) —
+   jamais le trouveur, qui n'a rien à confirmer. Au-delà, la restitution reste en cours :
+   l'admin peut la clôturer ou l'annuler (section 14, « Restitutions bloquées »).
 6. Raccourci : « Je l'ai retrouvé » → « Oui, c'est cette personne » (section 5) fait les
    étapes 1 à 4 d'un coup. Toutes ces écritures se font dans une **transaction**.
 
@@ -247,6 +249,32 @@ validation (décision du 1er octobre 2026).
   l'adresse IP par un service externe (`geska.geoip.url`, `App\Support\IpLocation`). Seule
   la ville est enregistrée, jamais l'adresse. Approximatif : c'est la ville du fournisseur
   d'accès. Service en panne ou adresse locale : pas de ville, la vérification continue.
+- **Numéro revendiqué par deux comptes** (décision du 1er octobre 2026). GesKa n'est pas
+  habilité à juger qui dit vrai ni à authentifier une preuve : il refuse, et oriente.
+  - Le formulaire de déclaration se remplit **par étapes** — 1. Identification (catégorie
+    et numéro), 2. Description (marque, modèle, description, photo ; pas pour une pièce
+    d'identité), 3. Lieu et date (pas pour C'est à moi) — avec « Suivant » / « Précédent »
+    et la publication à la dernière étape seulement. Le numéro est **vérifié dès la
+    saisie et au « Suivant » de l'étape 1** (`DeclareController::checkNumber`, 20 par
+    minute) : mal formé, perte déjà en cours, ou revendiqué par un autre compte, on ne
+    passe pas à la suite. Mêmes règles à l'enregistrement (`StoreDeclarationRequest`).
+    Après un refus du serveur, le formulaire se rouvre sur l'étape du champ en erreur.
+  - **Perte** sur un numéro enregistré « C'est à moi » par un autre : **refusée**. Le
+    message propose de vérifier le numéro, d'**écrire au propriétaire** (conversation,
+    section 9) et de s'adresser à la police ou à la gendarmerie avec sa preuve d'achat.
+  - **C'est à moi** sur un numéro déclaré perdu par un autre : **refusé** ; « Si vous
+    l'avez en main, prévenez son propriétaire » (qui reçoit l'alerte urgente).
+  - **« Je l'ai retrouvé »** et la fin d'une restitution ne créent jamais de fiche sur un
+    numéro déjà enregistré par un autre compte.
+  - **Autorité** : jamais bloquée. Son signalement officiel « perdu / volé » **retire la
+    fiche** du détenteur (corbeille de l'admin, restaurable si le service s'est trompé de
+    numéro) et le prévient : « déclaré volé par [service]. Veuillez vous rendre à
+    [service] pour en savoir plus. » Inscrit au journal. Une fiche que son propriétaire
+    a lui-même déclarée perdue n'est pas retirée. La vérification du numéro affiche
+    alors « Signalement officiel de [service] ».
+- **Conseils de sécurité** joints à l'alerte urgente (notification ouverte, email, page de
+  l'objet) : répondre depuis GesKa, ne jamais aller seul à un rendez-vous, ne jamais payer,
+  prévenir la police ou la gendarmerie (`ObjectConsulted::ADVICE`).
 - **Compteur** sur la page de l'objet : « Numéro vérifié N fois ces 7 derniers jours »,
   avec la date et la ville de la dernière vérification.
 - Le résultat met en avant l'appel à écrire au déclarant (« Vous avez cet objet en main,
@@ -266,9 +294,17 @@ validation (décision du 1er octobre 2026).
 | Téléphone du déclarant | ❌ | ❌ (règle fixe) | ✅ | ✅ |
 | Email du déclarant | ❌ | ❌ | ✅ | ✅ |
 
-- Hors restitution, on contacte un déclarant uniquement via le bouton **« Contacter »** :
-  le message est relayé par GesKa (email, `Reply-To` vers l'expéditeur) et enregistré
-  dans ses Messages ; l'expéditeur ne voit jamais l'email du déclarant.
+- Hors restitution, on contacte un déclarant uniquement via le bouton **« Contacter »**,
+  qui ouvre une **conversation** (décision du 1er octobre 2026) : les deux personnes se
+  répondent **sur GesKa**, dans leur boîte de réception, et **aucune ne voit l'email de
+  l'autre** — ni à l'écran, ni dans les emails de notification (pas de `Reply-To`). Le
+  déclarant voit le nom de celui qui lui écrit ; l'inverse jamais (« le déclarant »).
+  Chacun peut signaler un message reçu.
+- **Visiteur sans compte** : il n'a pas de boîte de réception. Les réponses du déclarant
+  lui sont relayées par email, avec un **lien signé** vers sa conversation (elle seule),
+  où il lit et répond. Sans signature valide : accès refusé.
+- Modèle : un message `contact_messages` sans `parent_id` ouvre le fil, les réponses s'y
+  rattachent (`App\Services\Conversation`).
 - Pas de réglage « Confidentialité » par utilisateur : c'est une règle de la plateforme.
 
 ---
@@ -278,7 +314,8 @@ validation (décision du 1er octobre 2026).
 | Événement | Destinataire | Lien |
 |---|---|---|
 | Correspondance trouvée | propriétaire de la perte | la page détails de sa perte |
-| Message reçu (« Contacter ») | déclarant | Boîte de réception, onglet Messages |
+| Message reçu dans une conversation (« Contacter », ou réponse) | l'autre participant | la conversation, dans la boîte de réception |
+| Rappel « Avez-vous récupéré votre objet ? » (3 puis 7 jours après le lancement d'une restitution) | propriétaire de la perte | la page détails de sa perte |
 | Objet consulté après vérification (anonyme, 1 fois / 24 h / consultant) | déclarant | la page détails |
 | Restitution lancée | trouveur | la page détails de l'objet trouvé |
 | Restitution terminée | les deux parties | propriétaire : C'est à moi, ou le formulaire « Enregistrer dans C'est à moi » (pièce d'identité : Objets perdus) ; trouveur : Objets restitués |
@@ -329,7 +366,7 @@ validation (décision du 1er octobre 2026).
 
 Vue d'ensemble · **Mes objets** (Objets perdus, C'est à moi) · **Objets trouvés** (Objets
 trouvés, Objets restitués) · Boîte de réception · Aide et support · Paramètres · Mon avis. En bas : avatar + nom, lien « Voir mon profil », Déconnexion
-(pas de « Retour au site » ; le logo mène à l'accueil). Pages sans entrée de menu : Mon
+(pas de « Retour au site » ; le logo mène au tableau de bord : on ne quitte l'espace que par Déconnexion). Pages sans entrée de menu : Mon
 profil, Modifier mon profil, Nouvelle déclaration, rubriques de Paramètres.
 
 ### Pages
@@ -339,7 +376,7 @@ profil, Modifier mon profil, Nouvelle déclaration, rubriques de Paramètres.
 | Vue d'ensemble | carte profil (photo, nom, membre depuis — pas d'email), vérification rapide d'un numéro, 4 compteurs cliquables, « Nouvelle déclaration », 5 dernières notifications |
 | Objets perdus / C'est à moi / Objets trouvés / Objets restitués | **cartes, 3 par ligne** (2 tablette, 1 mobile) : photo ou icône de catégorie + badge de statut, titre, catégorie (« Pièce d'identité — CNIB »), lieu et date, numéro en gras, état de restitution. **Toute la carte mène à la page détails de l'objet** (`/citoyen/objets/{id}`) : détails, actions permises en bas des détails (confirmer la remise, Je l'ai retrouvé, Je l'ai perdu, supprimer), liens fiche ↔ perte, restitution en cours et coordonnées, correspondances, historique daté ; sur mobile, liens et restitution passent avant correspondances et historique |
 | Objets restitués | les objets que j'ai trouvés **et** rendus (jamais mes propres pertes restituées) |
-| Boîte de réception | onglets Tout / Notifications / Messages, compteurs de non-lus ; **toutes** les notifications (cliquer ouvre l'objet et la marque lue) et les messages reçus via « Contacter » (lus sur place, réponse par email, marquer lu) ; une notification « Nouveau message » n'y apparaît pas en double du message ; « Tout marquer comme lu » |
+| Boîte de réception | onglets Tout / Notifications / Messages, compteurs de non-lus ; présentée comme une messagerie : **liste compacte** (une ligne par élément) et **élément ouvert à côté** (`?ouvrir=`), sur téléphone la liste puis l'élément en plein écran. Ouvrir un élément le marque lu sans quitter la boîte : une notification affiche son texte et un bouton « Voir l'objet » ; un message reçu via « Contacter » se lit là, avec réponse par email et signalement. La cloche et « Notifications récentes » ouvrent aussi la notification dans la boîte (plus directement l'objet). Une notification « Nouveau message » n'y apparaît pas en double du message ; « Tout marquer comme lu » |
 | Nouvelle déclaration | depuis une liste : type fixé ; depuis la Vue d'ensemble : choix J'ai perdu / J'ai trouvé / C'est à moi puis formulaire (le choix reste modifiable) ; formulaire adapté à la catégorie (téléphone / ordinateur : numéro juste après la catégorie, puis **marque** (liste de suggestions, saisie libre) et **modèle** — facultatif pour un objet trouvé ; le titre affiché est « marque modèle » ; pièce d'identité : type + numéro, pas de marque/description/photo ; libellé du lieu « où vous l'avez égarée » / « où le propriétaire peut la récupérer ») ; date du jour par défaut, jamais future ; Annuler ; retour à la liste avec « Déclaration enregistrée » |
 | Paramètres | carte Gérer mon compte ; « Supprimer mon compte » à part, en rouge |
 | Aide et support (entrée du menu) | questions fréquentes + formulaire de contact de l'équipe (nom et email pré-remplis) |

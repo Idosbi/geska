@@ -118,9 +118,8 @@ class StoreDeclarationRequest extends FormRequest
                 }
             }
 
-            // Un objet n'a qu'un propriétaire : pas deux fiches C'est à moi pour le même numéro
-            if ($type === DeclarationType::Mine && $identifier && Declaration::registeredByAnother($category, $identifier, $this->user())) {
-                $validator->errors()->add('identifier', "Ce numéro est déjà enregistré dans « C'est à moi » par un autre compte. Si l'objet est bien à vous, contactez l'équipe GesKa.");
+            if ($identifier && ! $this->fromMine() && ($error = $this->conflictError($type, $category, $identifier))) {
+                $validator->errors()->add('identifier', $error);
 
                 return;
             }
@@ -160,6 +159,30 @@ class StoreDeclarationRequest extends FormRequest
             ->where('category', '!=', Category::IdDocument)
             ->whereNull('mine_declaration_id')
             ->find($this->integer('from_lost_id')));
+    }
+
+    /**
+     * Numéro déjà revendiqué par un autre compte (section 8). GesKa ne juge pas qui
+     * dit vrai : il refuse, invite à vérifier le numéro ou à écrire à l'autre personne,
+     * et oriente vers la police ou la gendarmerie. Le formulaire fait la même
+     * vérification dès la saisie (DeclareController::checkNumber).
+     * - C'est à moi : jamais sur un numéro déclaré perdu, ni déjà enregistré, par un autre ;
+     * - perte : jamais sur un numéro enregistré par un autre — sauf par une autorité,
+     *   dont le signalement officiel retire la fiche (CreateDeclaration).
+     */
+    private function conflictError(DeclarationType $type, Category $category, string $identifier): ?string
+    {
+        $user = $this->user();
+
+        return match (true) {
+            $type === DeclarationType::Mine && Declaration::lossOfAnother($category, $identifier, $user) !== null
+                => "Ce numéro est déclaré perdu ou volé par un autre utilisateur : vous ne pouvez pas l'enregistrer comme le vôtre. Si vous l'avez en main, prévenez son propriétaire depuis « Vérifier un objet ».",
+            $type === DeclarationType::Mine && Declaration::registeredByAnother($category, $identifier, $user)
+                => "Ce numéro est déjà enregistré comme la propriété d'un autre utilisateur. Vérifiez votre numéro ; s'il est exact, adressez-vous à la police ou à la gendarmerie avec votre preuve d'achat.",
+            $type === DeclarationType::Lost && ! $user->isAuthority() && Declaration::registeredByAnother($category, $identifier, $user)
+                => "Ce numéro est déjà enregistré comme la propriété d'un autre utilisateur. Vérifiez votre numéro ou écrivez-lui ; si cet appareil est bien le vôtre, adressez-vous à la police ou à la gendarmerie avec votre preuve d'achat.",
+            default => null,
+        };
     }
 
     private function hasActiveLoss(Category $category, string $identifier): bool

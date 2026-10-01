@@ -19,6 +19,8 @@ class AdminAction extends Model
         'declaration.deleted' => 'Déclaration mise à la corbeille',
         'declaration.restored' => 'Déclaration restaurée',
         'declaration.purged' => 'Déclaration supprimée définitivement',
+        // Inscrit au nom de l'autorité : c'est son signalement qui retire la fiche
+        'declaration.official_theft' => 'Fiche retirée après un signalement officiel de vol',
         'restitution.cancelled' => 'Restitution annulée',
         'restitution.closed' => 'Restitution clôturée',
         'deletion.approved' => 'Suppression de compte validée',

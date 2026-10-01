@@ -7,11 +7,15 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Collection;
 
 /**
  * Message "Contacter" relayé à un déclarant (avec declaration_id), ou
- * message à l'équipe GesKa (sans). L'expéditeur ne voit jamais l'email
- * du déclarant (docs/regles-et-parcours.md, section 9).
+ * message à l'équipe GesKa (sans). Un message « Contacter » ouvre un fil de
+ * conversation : les réponses s'y rattachent par `parent_id` et s'échangent
+ * sur GesKa, sans qu'aucun des deux ne voie l'email de l'autre
+ * (docs/regles-et-parcours.md, section 9). `read_at` : lu par son destinataire.
  */
 class ContactMessage extends Model
 {
@@ -75,10 +79,70 @@ class ContactMessage extends Model
         $query->whereNull('read_at');
     }
 
+    /**
+     * Fils de conversation auxquels un utilisateur participe : ceux ouverts au
+     * sujet de ses déclarations, et ceux qu'il a lui-même ouverts.
+     *
+     * @param Builder<ContactMessage> $query
+     */
+    public function scopeThreadsOf(Builder $query, User $user): void
+    {
+        $query->whereNull('parent_id')
+            ->whereHas('declaration') // pas celles d'une déclaration à la corbeille
+            ->where(fn (Builder $q) => $q
+                ->whereHas('declaration', fn (Builder $d) => $d->where('user_id', $user->id))
+                ->orWhere('sender_id', $user->id));
+    }
+
+    /**
+     * Messages du fil, du plus ancien au plus récent (à appeler sur le premier).
+     *
+     * @return Collection<int, ContactMessage>
+     */
+    public function thread(): Collection
+    {
+        return collect([$this])->concat($this->replies);
+    }
+
+    /** Écrit par le déclarant de l'objet (et non par la personne qui l'a contacté) */
+    public function isFromDeclarant(ContactMessage $root): bool
+    {
+        return $this->sender_id !== null && $this->sender_id === $root->declaration?->user_id;
+    }
+
+    /** L'utilisateur prend-il part à ce fil (déclarant, ou personne qui l'a ouvert) ? */
+    public function involves(User $user): bool
+    {
+        return $this->declaration?->user_id === $user->id || $this->sender_id === $user->id;
+    }
+
+    /**
+     * Ce message s'adresse-t-il à cet utilisateur ? Un message du déclarant
+     * s'adresse à la personne qui a ouvert le fil, et inversement.
+     */
+    public function isAddressedTo(User $user, ContactMessage $root): bool
+    {
+        return $this->isFromDeclarant($root)
+            ? $root->sender_id === $user->id
+            : $root->declaration?->user_id === $user->id;
+    }
+
     /** @return BelongsTo<Declaration, $this> */
     public function declaration(): BelongsTo
     {
         return $this->belongsTo(Declaration::class);
+    }
+
+    /** Premier message du fil (null : ce message est le premier) @return BelongsTo<ContactMessage, $this> */
+    public function parent(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'parent_id');
+    }
+
+    /** Réponses du fil, de la plus ancienne à la plus récente @return HasMany<ContactMessage, $this> */
+    public function replies(): HasMany
+    {
+        return $this->hasMany(self::class, 'parent_id')->oldest()->oldest('id');
     }
 
     /** @return BelongsTo<User, $this> */

@@ -28,7 +28,10 @@
     <div class="space-y-4">
         @forelse ($messages as $message)
             @php
-                $recipient = $message->declaration?->user;
+                // Destinataire : le déclarant, ou — pour une réponse du déclarant — la personne qui avait ouvert la conversation
+                $root = $message->parent ?? $message;
+                $fromDeclarant = $message->declaration && $message->isFromDeclarant($message); // même déclaration que le premier message du fil
+                $recipientName = $fromDeclarant ? $root->sender_name : $message->declaration?->user?->name;
                 $pending = ! $message->report_handled_at;
             @endphp
             <article @class(['bg-white rounded-2xl shadow-lg p-6', 'ring-2 ring-red-200' => $pending]) data-report="{{ $message->id }}">
@@ -49,7 +52,7 @@
                             @endif
                         </p>
                         <p class="text-sm text-gray-500 mt-1">
-                            Envoyé à {{ $recipient?->name ?? 'un compte supprimé' }}
+                            Envoyé à {{ $recipientName ?? 'un compte supprimé' }}
                             au sujet de « {{ $message->declaration?->title ?? 'déclaration supprimée' }} »
                             le {{ $message->created_at->isoFormat('D MMMM YYYY [à] HH[h]mm') }}
                         </p>

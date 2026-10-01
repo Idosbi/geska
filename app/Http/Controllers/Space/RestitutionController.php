@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Space;
 
+use App\Enums\Category;
 use App\Http\Controllers\Controller;
 use App\Models\Declaration;
 use App\Models\Restitution;
@@ -75,9 +76,12 @@ class RestitutionController extends Controller
 
         $record = $recovery->markFound($request->user(), $declaration, $request->file('photo'), $request->input('identifier'));
 
-        return back()->with('status', $record
-            ? "Objet retrouvé : il est de nouveau dans C'est à moi."
-            : 'Pièce marquée retrouvée.');
+        return back()->with('status', match (true) {
+            (bool) $record => "Objet retrouvé : il est de nouveau dans C'est à moi.",
+            $declaration->category === Category::IdDocument => 'Pièce marquée retrouvée.',
+            // Numéro déjà enregistré par un autre compte : pas de fiche C'est à moi
+            default => 'Objet marqué retrouvé.',
+        });
     }
 
     /** "Je l'ai perdu" sur une fiche C'est à moi, avec la date et le lieu de la perte */
