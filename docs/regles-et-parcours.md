@@ -89,13 +89,16 @@ Les anciennes valeurs de la maquette `verify`, `flagged`, `safe` ne sont pas rep
 
 ### Règles communes
 
+- Le **numéro (IMEI / MAC / pièce) est obligatoire** pour toute déclaration — perdu, trouvé
+  ou C'est à moi, citoyen ou autorité (décision du 1er octobre 2026) : vérification,
+  rapprochement et restitution reposent sur lui. Sans numéro, pas de déclaration.
 - Le **numéro (IMEI / MAC / pièce) est figé** après la déclaration (anti-fraude) : il ne
   fait pas partie de ce qu'on peut modifier.
 - Les **coordonnées du déclarant** (nom, téléphone, email) viennent **toujours de son
   compte**, ajoutées côté serveur. Le formulaire ne les affiche pas et le serveur ignore
   ce qui serait envoyé.
-- « C'est à moi » exige une **photo de preuve de possession** (facture, capture d'achat,
-  photo de l'objet en main) et un numéro.
+- « C'est à moi » exige en plus une **photo de preuve de possession** (facture, capture
+  d'achat, photo de l'objet en main).
 - Une autorité ne peut pas déclarer « C'est à moi ». Ses déclarations sont marquées
   « signalement officiel » avec le nom du service — déduits de la session, jamais du
   formulaire.
@@ -180,8 +183,9 @@ Le compteur « Objets perdus » ne compte que les pertes en cours.
   propriétaire déclare la perte).
 - Toujours dans la **même catégorie**.
 - **Pièce d'identité** : même type de pièce **et** numéro exact. Jamais sur le titre.
-- **Téléphone / ordinateur** : numéro exact si les deux déclarations en ont un ; à défaut,
-  rapprochement sur le nom de l'objet.
+- **Téléphone / ordinateur** : numéro exact. Le rapprochement sur le nom de l'objet ne
+  subsiste que pour les anciennes déclarations enregistrées sans numéro (il est obligatoire
+  depuis le 1er octobre 2026).
 - Le propriétaire de la perte est prévenu (cloche + canal choisi) par « Votre objet a
   peut-être été retrouvé ». Il voit la correspondance, peut répondre « Ce n'est pas mon
   objet » ou « C'est mon objet » (lance la restitution).
@@ -430,7 +434,7 @@ de compte, Avis, Messages à l'équipe · **Comptes** : Comptes autorité), `/ad
   une restitution en cours.
 - **Restitutions bloquées** : restitutions en attente depuis **14 jours ou plus**
   (`geska.restitution_stale_days`), onglet « Toutes en cours » pour les autres. L'admin
-  peut **clôturer** (même fin qu'après deux confirmations : objets restitués, retour dans
+  peut **clôturer** (même fin qu'après la confirmation du propriétaire : objets restitués, retour dans
   C'est à moi) ou **annuler** (la perte repart en recherche, l'objet trouvé redevient
   disponible, la restitution est retirée). Motif obligatoire, inscrit dans l'historique
   des deux objets et transmis aux deux parties. Compteur dans le menu et « À traiter ».
@@ -501,8 +505,10 @@ du destinataire).
 - **Déclarations** : toujours « Officiel » avec le nom du service ; libellés « Objet perdu /
   volé » et « Objet saisi / trouvé » ; **jamais « C'est à moi »** (formulaire et serveur),
   jamais de fiche créée par « Je l'ai retrouvé » ou une restitution ; pas de « Je l'ai perdu ».
-- **Restitution** : même circuit à double validation qu'entre citoyens ; chacun confirme
-  depuis son espace ; le téléphone du service est communiqué à l'autre partie.
+- **Restitution** : même circuit qu'entre citoyens (section 7) : seul le propriétaire de la
+  perte confirme, depuis son espace, avoir récupéré son objet — le service qui a saisi ou
+  trouvé l'objet n'a rien à confirmer, et inversement quand la perte est signalée par le
+  service ; le téléphone du service est communiqué à l'autre partie.
 - **Tous mes signalements** (`/autorite/parcourir`) : pour le moment, uniquement les objets
   déclarés par son service (perdus / volés et saisis / trouvés, tous statuts) en un seul
   tableau, avec la **recherche par numéro** ; chaque ligne mène à sa page détails. Les

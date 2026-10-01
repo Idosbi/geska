@@ -100,11 +100,22 @@ describe('enregistrement', function () {
             ->assertSessionHasErrors(['identifier' => "L'IMEI ne doit contenir que des chiffres, sans lettre (15 chiffres en général)."]);
     });
 
-    test('le numéro est optionnel pour une perte', function () {
-        submitDeclaration(lostPhone(['identifier' => '']))->assertSessionHasNoErrors();
+    test('le numéro est obligatoire, pour une perte comme pour un objet trouvé', function (array $overrides, string $message) {
+        submitDeclaration(lostPhone(['identifier' => '', ...$overrides]))->assertSessionHasErrors(['identifier' => $message]);
 
-        expect(Declaration::sole()->identifier)->toBeNull();
-    });
+        expect(Declaration::count())->toBe(0);
+    })->with([
+        'téléphone perdu' => [[], "L'IMEI est obligatoire : sans lui, l'objet ne peut être ni vérifié ni rapproché."],
+        'téléphone trouvé' => [['type' => 'found'], "L'IMEI est obligatoire : sans lui, l'objet ne peut être ni vérifié ni rapproché."],
+        'ordinateur trouvé' => [['type' => 'found', 'category' => 'computer'], "L'adresse MAC est obligatoire : sans elle, l'objet ne peut être ni vérifié ni rapproché."],
+    ]);
+
+    test('le formulaire marque le numéro obligatoire, jamais « optionnel »', function (string $type) {
+        $html = $this->actingAs($this->citizen)->get('/citoyen/declarer?type='.$type)->assertOk()->getContent();
+
+        expect($html)->toMatch('/<input id="identifier"[^>]*\srequired/')
+            ->and(substr_count($html, '(optionnel)'))->toBe($type === 'mine' ? 0 : ($type === 'found' ? 2 : 1)); // modèle (trouvé), photo
+    })->with(['lost', 'found', 'mine']);
 
     test('une photo est enregistrée sur le disque public', function () {
         submitDeclaration(lostPhone(['photo' => UploadedFile::fake()->image('objet.jpg')]))->assertSessionHasNoErrors();
@@ -286,11 +297,11 @@ describe('rapprochement dans les deux sens', function () {
         Notification::assertNothingSentTo($owner);
     });
 
-    test('téléphone sans numéro : rapprochement sur le nom de l\'objet', function () {
+    test('ancienne perte sans numéro : encore rapprochée sur le nom de l\'objet', function () {
         $owner = User::factory()->create();
         Declaration::factory()->lost()->phone()->for($owner)->create(['title' => 'Tecno Spark 10 bleu', 'identifier' => null]);
 
-        submitDeclaration(['type' => 'found', 'category' => 'phone', 'brand' => 'tecno', 'model' => 'spark 10', 'description' => 'x',
+        submitDeclaration(['type' => 'found', 'category' => 'phone', 'brand' => 'tecno', 'model' => 'spark 10', 'identifier' => '356938035643809', 'description' => 'x',
             'event_date' => now()->toDateString(), 'city' => 'Ouagadougou', 'location' => 'Marché']);
 
         Notification::assertSentTo($owner, MatchFound::class);
@@ -351,7 +362,7 @@ describe('marque et modèle', function () {
         submitDeclaration(['type' => 'mine', 'category' => 'phone', 'brand' => 'Tecno', 'identifier' => '356938035643809',
             'photo' => UploadedFile::fake()->image('facture.jpg')])->assertSessionHasErrors('model');
 
-        submitDeclaration(lostPhone(['type' => 'found', 'model' => null, 'identifier' => null]))->assertSessionHasNoErrors();
+        submitDeclaration(lostPhone(['type' => 'found', 'model' => null]))->assertSessionHasNoErrors();
         expect(Declaration::sole()->title)->toBe('Apple');
     });
 

@@ -15,8 +15,9 @@ use Illuminate\Validation\Validator;
 /**
  * Nouvelle déclaration (docs/regles-et-parcours.md, sections 3 et 4). Les
  * champs attendus dépendent du type et de la catégorie :
+ * - le numéro (IMEI, adresse MAC, numéro de la pièce) est obligatoire pour tout le monde ;
  * - pièce d'identité : type de pièce + numéro, ni nom, ni description, ni photo ;
- * - "C'est à moi" : numéro et photo de preuve obligatoires, ni date ni lieu ;
+ * - "C'est à moi" : photo de preuve obligatoire, ni date ni lieu ;
  * - perdu / trouvé : date (jamais future), ville et lieu obligatoires.
  * Les coordonnées ne sont jamais demandées : elles viennent du compte.
  */
@@ -62,8 +63,9 @@ class StoreDeclarationRequest extends FormRequest
             'brand' => $isIdDocument ? ['prohibited'] : ['required', 'string', 'max:60'],
             'model' => $isIdDocument ? ['prohibited'] : [$type === DeclarationType::Found ? 'nullable' : 'required', 'string', 'max:100'],
             'description' => $isIdDocument ? ['prohibited'] : [$isMine ? 'nullable' : 'required', 'string', 'max:2000'],
-            // Perte depuis une fiche : le numéro est repris de la fiche
-            'identifier' => [($isMine || $isIdDocument) && ! $fromMine ? 'required' : 'nullable', 'string', 'max:64'],
+            // Toujours obligatoire : tout GesKa repose sur le numéro (vérification, rapprochement,
+            // restitution). Perte depuis une fiche : le numéro est repris de la fiche
+            'identifier' => [$fromMine ? 'nullable' : 'required', 'string', 'max:64'],
             'photo' => $isIdDocument
                 ? ['prohibited']
                 : [$isMine ? 'required' : 'nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:'.config('geska.photo_max_kb')],
@@ -71,6 +73,20 @@ class StoreDeclarationRequest extends FormRequest
             'event_date' => $isMine ? ['prohibited'] : ['required', 'date', 'before_or_equal:today'],
             'city' => $isMine ? ['prohibited'] : ['required', Rule::in(config('geska.cities'))],
             'location' => $isMine ? ['prohibited'] : ['required', 'string', 'max:190'],
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'identifier.required' => match (Category::tryFrom((string) $this->input('category'))) {
+                Category::Phone => "L'IMEI est obligatoire : sans lui, l'objet ne peut être ni vérifié ni rapproché.",
+                Category::Computer => "L'adresse MAC est obligatoire : sans elle, l'objet ne peut être ni vérifié ni rapproché.",
+                default => 'Le numéro est obligatoire.',
+            },
         ];
     }
 

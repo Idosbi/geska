@@ -288,10 +288,10 @@
                     <div x-show="! isIdDocument">
                         <div>
                             <label for="identifier" class="block font-medium text-sm text-gray-700">
-                                <span x-text="category && fields[category] ? fields[category].label : 'IMEI / adresse MAC'"></span>{{ $isMine ? ' *' : '' }}
-                                @unless ($isMine) <span class="text-gray-400 font-normal">(optionnel)</span> @endunless
+                                <span x-text="category && fields[category] ? fields[category].label : 'IMEI / adresse MAC'"></span> *
                             </label>
-                            <input id="identifier" type="text" name="identifier" value="{{ old('identifier', $source?->identifier) }}" @required($isMine)
+                            {{-- Toujours obligatoire : vérification, rapprochement et restitution reposent sur ce numéro --}}
+                            <input id="identifier" type="text" name="identifier" value="{{ old('identifier', $source?->identifier) }}" required
                                    @readonly($fromMine) maxlength="64" autocomplete="off"
                                    @class([$inputClass, 'bg-gray-50 text-gray-500' => $fromMine])
                                    :placeholder="category && fields[category] ? fields[category].placeholder : 'Choisissez d\'abord une catégorie'"
