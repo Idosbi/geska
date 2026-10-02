@@ -412,6 +412,24 @@ profil, Modifier mon profil, Nouvelle déclaration, rubriques de Paramètres.
 | À propos `/a-propos` | mission, valeurs, chiffres réels, équipe, partenaires |
 | Contact `/contact` | message à l'équipe (nom, email, sujet, message ; connecté : compte), lu par l'admin ; 5 messages / 10 min |
 
+### Pages d'erreur
+
+Au style du site (`resources/views/errors`, gabarit `x-error-page`), en français, avec de
+quoi repartir (Mon espace ou Accueil, Vérifier un numéro) et jamais de détail technique.
+
+| Code | Quand | Ce que dit la page |
+|---|---|---|
+| 404 | adresse inconnue, déclaration supprimée, ancienne notification | « Page introuvable » : l'objet a peut-être été supprimé ou rendu |
+| 403 | espace d'un autre rôle, objet d'un autre compte | « Accès refusé » |
+| 403 | lien de conversation d'un visiteur sans signature valide (section 9) | « Lien non valide » : rouvrir le lien du dernier email |
+| 419 | formulaire resté ouvert trop longtemps | « Votre session a expiré » : revenir et recommencer, rien n'a été enregistré |
+| 429 | limite de fréquence (vérifications, « Contacter », réponses, contact) | « Trop de tentatives », avec le délai avant de réessayer ; le compte n'est pas bloqué |
+| 500 | erreur interne | « Un problème est survenu », email de contact |
+| 503 | maintenance (`php artisan down`) | « GesKa est en maintenance » |
+
+Les pages 500 et 503 sont autonomes (sans navbar ni pied de page) : elles ne dépendent ni
+de la session ni de la base.
+
 Navbar : liens en pilule, « Se connecter » ou « Mon espace », « Déclarer » (visiteur → connexion,
 citoyen ou autorité → le formulaire de son espace, jamais pour l'admin) ; transparente sur les pages à
 hero sombre, opaque au défilement.

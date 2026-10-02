@@ -221,3 +221,7 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
 });
 
 require __DIR__.'/auth.php';
+
+// Adresse inconnue : la page 404 passe par le groupe web (session), pour que sa
+// navbar reconnaisse un utilisateur connecté (resources/views/errors/404.blade.php)
+Route::fallback(fn () => abort(404));
