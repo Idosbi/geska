@@ -119,7 +119,7 @@ describe("Je l'ai perdu", function () {
         ]);
     });
 
-    test('première perte : une déclaration est créée, la fiche reste dans C\'est à moi avec « Perdu »', function () {
+    test('première perte : une déclaration est créée, l\'objet quitte C\'est à moi pour Objets perdus', function () {
         loseAgain($this->record, ['location' => 'Gare routière'])
             ->assertSessionHas('status', 'Objet déclaré perdu : il apparaît dans Objets perdus.');
 
@@ -129,7 +129,29 @@ describe("Je l'ai perdu", function () {
             ->and($loss->location)->toBe('Gare routière')
             ->and($this->record->fresh()->status)->toBe(DeclarationStatus::Lost);
         $this->actingAs($this->owner)->get('/citoyen/objets-perdus')->assertSee('Tecno Camon');
-        $this->actingAs($this->owner)->get('/citoyen/c-est-a-moi')->assertSee('Tecno Camon')->assertSee('data-lost-record', false);
+        // Plus en sa possession : absent de C'est à moi (liste et compteur) tant qu'il est perdu
+        $this->actingAs($this->owner)->get('/citoyen/c-est-a-moi')->assertDontSee('Tecno Camon')->assertSee('Aucun objet enregistré comme vôtre');
+        expect(\App\Support\SpaceMenu::counts($this->owner))->toMatchArray(['mine' => 0, 'lost' => 1]);
+    });
+
+    test('retrouvé : l\'objet revient dans C\'est à moi', function () {
+        loseAgain($this->record, ['location' => 'Gare routière']);
+        markFound($this->record->lossDeclarations()->sole())->assertSessionHasNoErrors();
+
+        $this->actingAs($this->owner)->get('/citoyen/c-est-a-moi')->assertSee('Tecno Camon');
+        $this->actingAs($this->owner)->get('/citoyen/objets-perdus')->assertDontSee('Tecno Camon');
+        expect(\App\Support\SpaceMenu::counts($this->owner))->toMatchArray(['mine' => 1, 'lost' => 0]);
+    });
+
+    test('la fiche d\'un objet perdu reste consultable depuis sa perte, rangée sous Objets perdus', function () {
+        loseAgain($this->record, ['location' => 'Gare routière']);
+        $loss = $this->record->lossDeclarations()->sole();
+
+        $this->actingAs($this->owner)->get(route('citizen.declarations.show', $loss))
+            ->assertSee(route('citizen.declarations.show', $this->record), false);
+        $html = $this->actingAs($this->owner)->get(route('citizen.declarations.show', $this->record))->assertOk()
+            ->assertSee('data-lost-record', false)->getContent();
+        expect($html)->toMatch('/data-menu="lost"\s+aria-current="page"/');
     });
 
     test('après « Je l\'ai retrouvé », la même perte est rouverte avec la date et le lieu donnés', function () {

@@ -138,9 +138,12 @@ C'est à moi (owned) ──[« Je l'ai perdu »]──► Objets perdus (searchi
    informations ; sinon une nouvelle perte est créée à partir de la fiche (numéro,
    photo, description). Le rapprochement est relancé.
    Le formulaire complet reste possible (« Nouvelle déclaration » ou numéro reconnu).
-2. **Pendant la perte** : l'objet apparaît dans Objets perdus ; la fiche reste dans
-   C'est à moi avec le badge rouge « Perdu », un message « Objet perdu » et un lien vers
-   la déclaration de perte ; elle ne peut ni être supprimée ni redéclarée perdue.
+2. **Pendant la perte** : l'objet apparaît dans Objets perdus et **quitte la liste C'est à
+   moi** (décision du 2 octobre 2026) : cette liste, et son compteur, ne montrent que les
+   objets que le citoyen a en main. La fiche n'est pas supprimée : elle reste consultable
+   depuis la déclaration de perte (« Voir la fiche C'est à moi »), avec le message « Objet
+   perdu », et ne peut ni être supprimée ni redéclarée perdue. L'objet revient dans la
+   liste dès qu'il est retrouvé ou restitué.
 3. **Pré-remplissage à la saisie du numéro** : dans le formulaire de perte, si le numéro
    saisi est celui d'une de *ses* fiches C'est à moi actives, on **propose** (sans
    remplir d'office) « Utiliser ses informations ».

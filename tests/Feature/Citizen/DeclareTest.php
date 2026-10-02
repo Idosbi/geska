@@ -249,7 +249,7 @@ describe("perte d'un objet enregistré dans C'est à moi", function () {
         $this->actingAs($this->citizen)->getJson($url('111111111111111'))->assertJson(['match' => null]);
     });
 
-    test('la fiche propose "Je l\'ai perdu", puis reste visible avec le message "Objet perdu"', function () {
+    test('la fiche propose "Je l\'ai perdu", puis quitte C\'est à moi ; sa page affiche "Objet perdu"', function () {
         $loseAgain = route('citizen.declarations.lose-again', $this->record);
         $show = route('citizen.declarations.show', $this->record);
         $this->actingAs($this->citizen)->get($show)->assertSee($loseAgain, false);
@@ -257,8 +257,8 @@ describe("perte d'un objet enregistré dans C'est à moi", function () {
         submitDeclaration(lostPhone(['from_mine_id' => $this->record->id]));
         $loss = $this->record->lossDeclarations()->sole();
         $this->actingAs($this->citizen)->get('/citoyen/c-est-a-moi')
-            ->assertSee('Tecno Camon')
-            ->assertSee('data-lost-record', false);
+            ->assertDontSee('Tecno Camon')
+            ->assertDontSee('data-lost-record', false);
         $this->actingAs($this->citizen)->get($show)
             ->assertDontSee($loseAgain, false)
             ->assertSee('voir la déclaration de perte')

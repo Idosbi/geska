@@ -117,7 +117,8 @@ final class SpaceMenu
 
         return [
             'lost' => $user->declarations()->activeLoss()->count(),
-            'mine' => $user->declarations()->ofType(DeclarationType::Mine)->count(),
+            // Objets en main seulement : une fiche déclarée perdue est comptée dans les pertes
+            'mine' => $user->declarations()->ofType(DeclarationType::Mine)->where('status', DeclarationStatus::Owned)->count(),
             'found' => $found()->whereIn('status', [DeclarationStatus::Found, DeclarationStatus::InProgress])->count(),
             'returned' => $found()->where('status', DeclarationStatus::Returned)->count(),
             'inbox' => Inbox::unreadCount($user),

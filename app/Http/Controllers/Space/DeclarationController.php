@@ -18,8 +18,9 @@ use Illuminate\View\View;
 
 /**
  * Listes de l'espace citoyen, en cartes (docs/regles-et-parcours.md, sections 4, 5 et 12).
- * Chaque objet n'apparaît qu'à un endroit, sauf une fiche C'est à moi perdue,
- * visible dans C'est à moi (badge "Perdu") ET dans Objets perdus.
+ * Chaque objet n'apparaît qu'à un endroit : C'est à moi ne liste que les objets
+ * que le citoyen a en main. Une fiche dont l'objet est déclaré perdu quitte la
+ * liste (l'objet est dans Objets perdus) et y revient une fois retrouvé ou restitué.
  */
 class DeclarationController extends Controller
 {
@@ -34,7 +35,7 @@ class DeclarationController extends Controller
         'mine' => [
             'type' => DeclarationType::Mine,
             'title' => "C'est à moi",
-            'intro' => 'Vos objets enregistrés comme vous appartenant, avec leur preuve de possession.',
+            'intro' => 'Les objets en votre possession, avec leur preuve. Un objet déclaré perdu passe dans Objets perdus, puis revient ici une fois retrouvé.',
             'empty' => 'Aucun objet enregistré comme vôtre',
         ],
         'found' => [
@@ -101,6 +102,8 @@ class DeclarationController extends Controller
         match ($list) {
             // Liste principale : seulement les pertes en cours
             'lost' => $query->whereIn('status', [DeclarationStatus::Searching, DeclarationStatus::InProgress]),
+            // Seulement les objets en main : une fiche déclarée perdue n'y est plus
+            'mine' => $query->where('status', DeclarationStatus::Owned),
             'found' => $query->whereIn('status', [DeclarationStatus::Found, DeclarationStatus::InProgress]),
             'returned' => $query->where('status', DeclarationStatus::Returned),
             default => null,
@@ -175,7 +178,8 @@ class DeclarationController extends Controller
     {
         return match ($declaration->type) {
             DeclarationType::Lost => 'lost',
-            DeclarationType::Mine => 'mine',
+            // Fiche dont l'objet est perdu : elle n'est plus dans C'est à moi
+            DeclarationType::Mine => $declaration->status === DeclarationStatus::Lost ? 'lost' : 'mine',
             DeclarationType::Found => $declaration->status === DeclarationStatus::Returned ? 'returned' : 'found',
         };
     }
