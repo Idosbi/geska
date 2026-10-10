@@ -48,8 +48,8 @@ describe('liste', function () {
     });
 
     test('réservé à l\'admin', function () {
-        $this->actingAs($this->owner)->get('/admin/declarations')->assertForbidden();
-        $this->actingAs(User::factory()->authority()->create())->get('/admin/declarations')->assertForbidden();
+        $this->actingAs($this->owner)->get('/admin/declarations')->assertNotFound();
+        $this->actingAs(User::factory()->authority()->create())->get('/admin/declarations')->assertNotFound();
     });
 });
 

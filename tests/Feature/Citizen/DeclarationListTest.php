@@ -122,7 +122,7 @@ describe('suppression', function () {
     test("je ne peux pas supprimer la déclaration de quelqu'un d'autre", function () {
         $declaration = Declaration::factory()->lost()->create();
 
-        $this->actingAs($this->citizen)->delete(route('citizen.declarations.destroy', $declaration))->assertForbidden();
+        $this->actingAs($this->citizen)->delete(route('citizen.declarations.destroy', $declaration))->assertNotFound();
 
         expect($declaration->fresh())->not->toBeNull();
     });

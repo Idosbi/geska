@@ -4,6 +4,7 @@ use App\Models\ContactMessage;
 use App\Models\Declaration;
 use App\Models\User;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Str;
 
 /*
 | Pages d'erreur au style du site (resources/views/errors) : docs/regles-et-parcours.md, section 13.
@@ -28,14 +29,30 @@ test("404 : déclaration qui n'existe plus", function () {
         ->assertSee('Page introuvable');
 });
 
-test("403 : espace d'un autre rôle, ou objet d'un autre compte", function () {
-    $citizen = User::factory()->create();
+test("espace d'un autre rôle, objet d'un autre compte : même page qu'une adresse inconnue, jamais « accès refusé »", function (Closure $url) {
+    $unknown = $this->actingAs(User::factory()->create())->get('/cette-page-n-existe-pas')->assertNotFound();
+    $hidden = $this->get($url())->assertNotFound()
+        ->assertSee('data-error="404"', false)
+        ->assertSee('Page introuvable');
 
-    $this->actingAs($citizen)->get('/admin')->assertForbidden()
+    // Rien ne distingue la page qui existe de celle qui n'existe pas
+    $card = fn ($response) => Str::between($response->getContent(), '<section class="py-16', '</section>');
+    expect($card($hidden))->toBe($card($unknown));
+})->with([
+    'espace admin' => [fn () => '/admin'],
+    'espace autorité' => [fn () => '/autorite'],
+    "objet d'un autre" => [fn () => route('citizen.declarations.show', Declaration::factory()->lost()->create())],
+    'objet inexistant' => [fn () => '/citoyen/objets/999999'],
+]);
+
+test('403 : action refusée sur son propre objet', function () {
+    $citizen = User::factory()->create();
+    $declaration = Declaration::factory()->lost()->for($citizen)->create();
+    $declaration->forceFill(['status' => App\Enums\DeclarationStatus::Returned])->save();
+
+    $this->actingAs($citizen)->delete(route('citizen.declarations.destroy', $declaration))->assertForbidden()
         ->assertSee('data-error="403"', false)
-        ->assertSee('Accès refusé');
-    $this->actingAs($citizen)->get(route('citizen.declarations.show', Declaration::factory()->lost()->create()))->assertForbidden()
-        ->assertSee('Accès refusé');
+        ->assertSee('Action non autorisée');
 });
 
 test('403 : lien de conversation sans signature valide', function () {

@@ -169,10 +169,11 @@ final class LossRecovery
         return $loss;
     }
 
+    /** La déclaration d'un autre compte répond « introuvable » : on ne confirme pas qu'elle existe */
     private function ensureOwn(User $user, Declaration $declaration, DeclarationType $type): void
     {
         if ($declaration->user_id !== $user->id || $declaration->type !== $type) {
-            abort(403);
+            abort(404);
         }
     }
 }

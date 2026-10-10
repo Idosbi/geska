@@ -54,7 +54,7 @@ describe('liste et fiche', function () {
     });
 
     test("réservé à l'admin", function () {
-        $this->actingAs($this->citizen)->get('/admin/utilisateurs')->assertForbidden();
+        $this->actingAs($this->citizen)->get('/admin/utilisateurs')->assertNotFound();
     });
 });
 

@@ -44,7 +44,7 @@ test('changer le mot de passe', function () {
 });
 
 test("réservé à l'admin", function () {
-    $this->actingAs(User::factory()->create())->get('/admin/compte')->assertForbidden();
+    $this->actingAs(User::factory()->create())->get('/admin/compte')->assertNotFound();
 });
 
 test("Gérer mon compte du citoyen utilise les mêmes blocs", function () {

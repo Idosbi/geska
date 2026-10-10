@@ -115,6 +115,6 @@ test('motif obligatoire ; une restitution déjà terminée ne se modifie plus', 
 test('réservé à l\'admin', function () {
     $restitution = pendingRestitution(20);
 
-    $this->actingAs($this->owner)->get('/admin/restitutions')->assertForbidden();
-    $this->actingAs($this->owner)->post(route('admin.restitutions.close', $restitution), ['reason' => 'Je clôture moi-même.'])->assertForbidden();
+    $this->actingAs($this->owner)->get('/admin/restitutions')->assertNotFound();
+    $this->actingAs($this->owner)->post(route('admin.restitutions.close', $restitution), ['reason' => 'Je clôture moi-même.'])->assertNotFound();
 });

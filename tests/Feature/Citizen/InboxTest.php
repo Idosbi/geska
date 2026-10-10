@@ -125,7 +125,7 @@ test('« Tout marquer comme lu » : notifications et messages', function () {
 test("impossible de marquer lu le message de quelqu'un d'autre", function () {
     $message = ContactMessage::factory()->create();
 
-    $this->actingAs($this->citizen)->post(route('citizen.messages.read', $message))->assertForbidden();
+    $this->actingAs($this->citizen)->post(route('citizen.messages.read', $message))->assertNotFound();
 
     expect($message->fresh()->read_at)->toBeNull();
 });

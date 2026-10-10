@@ -15,7 +15,7 @@ beforeEach(function () {
 test("seul l'auteur voit la page détails de sa déclaration", function () {
     $others = Declaration::factory()->lost()->create();
 
-    $this->actingAs($this->citizen)->get(route('citizen.declarations.show', $others))->assertForbidden();
+    $this->actingAs($this->citizen)->get(route('citizen.declarations.show', $others))->assertNotFound();
 });
 
 test('le menu actif et le lien de retour suivent la liste de l\'objet', function (string $factory, ?DeclarationStatus $status, string $list, string $title) {

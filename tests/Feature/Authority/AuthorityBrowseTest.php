@@ -48,7 +48,7 @@ describe('Tous mes signalements', function () {
         $html = $this->actingAs($this->authority)->get('/autorite/parcourir')->getContent();
         expect($html)->toMatch('/data-menu="browse"\s+aria-current="page"/');
 
-        $this->actingAs($this->owner)->get('/autorite/parcourir')->assertForbidden();
+        $this->actingAs($this->owner)->get('/autorite/parcourir')->assertNotFound();
     });
 
     test('filtres et pagination en français', function () {

@@ -53,7 +53,7 @@ test('logo du service : remplace l\'ancien, supprimé du disque', function () {
 
     $this->actingAs($this->authority)->post('/autorite/compte/logo', ['logo' => UploadedFile::fake()->create('doc.pdf', 10, 'application/pdf')])
         ->assertSessionHasErrorsIn('updateLogo', 'logo');
-    $this->actingAs(User::factory()->create())->post('/autorite/compte/logo')->assertForbidden();
+    $this->actingAs(User::factory()->create())->post('/autorite/compte/logo')->assertNotFound();
 });
 
 test('téléphone du service facultatif, et jamais utilisable pour se connecter', function () {

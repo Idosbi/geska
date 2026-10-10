@@ -19,7 +19,7 @@ test('chaque rôle accède à son espace', function (string $state, string $url)
 ]);
 
 test("un rôle n'accède pas à l'espace d'un autre", function (string $state, string $url) {
-    $this->actingAs(User::factory()->{$state}()->create())->get($url)->assertForbidden();
+    $this->actingAs(User::factory()->{$state}()->create())->get($url)->assertNotFound();
 })->with([
     ['unverified', '/autorite'],
     ['unverified', '/admin'],

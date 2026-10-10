@@ -420,7 +420,8 @@ quoi repartir (Mon espace ou Accueil, Vérifier un numéro) et jamais de détail
 | Code | Quand | Ce que dit la page |
 |---|---|---|
 | 404 | adresse inconnue, déclaration supprimée, ancienne notification | « Page introuvable » : l'objet a peut-être été supprimé ou rendu |
-| 403 | espace d'un autre rôle, objet d'un autre compte | « Accès refusé » |
+| 404 | espace d'un autre rôle, objet ou conversation d'un autre compte (section 16) | la même page « Page introuvable », sans rien révéler |
+| 403 | action refusée sur son propre objet (supprimer pendant une restitution) | « Action non autorisée » |
 | 403 | lien de conversation d'un visiteur sans signature valide (section 9) | « Lien non valide » : rouvrir le lien du dernier email |
 | 419 | formulaire resté ouvert trop longtemps | « Votre session a expiré » : revenir et recommencer, rien n'a été enregistré |
 | 429 | limite de fréquence (vérifications, « Contacter », réponses, contact) | « Trop de tentatives », avec le délai avant de réessayer ; le compte n'est pas bloqué |
@@ -545,6 +546,17 @@ du destinataire).
 ---
 
 ## 16. Sécurité (à conserver)
+
+**Introuvable plutôt que refusé** (décision du 2 octobre 2026) : ce qui appartient à un
+autre répond **404**, exactement comme une adresse qui n'existe pas — jamais « accès
+refusé », qui confirmerait que la page existe. Cela vaut pour l'espace d'un autre rôle
+(`EnsureRole`), la déclaration d'un autre compte (`DeclarationPolicy`, « Je l'ai
+retrouvé », « Je l'ai perdu », correspondances), la restitution et la conversation
+auxquelles on ne participe pas. Aucun message du type « ne vous appartient pas ». Restent
+en 403 : le lien de conversation d'un visiteur à la signature invalide (il doit savoir
+qu'il faut rouvrir le lien de son email) et une action refusée sur **son propre** objet
+(supprimer pendant une restitution). Un visiteur non connecté reste redirigé vers la
+connexion.
 
 CSRF sur toutes les requêtes d'écriture · mots de passe hachés · contrôle d'accès côté
 serveur sur chaque ressource (Policies) · ID de session régénéré à la connexion · cookie

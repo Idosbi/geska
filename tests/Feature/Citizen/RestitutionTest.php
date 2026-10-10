@@ -58,17 +58,19 @@ describe('correspondances', function () {
     });
 
     test("on ne peut pas répondre à la place du propriétaire de la perte", function () {
-        $this->actingAs($this->finder)->post(route('citizen.matches.claim', [$this->lost, $this->found]))
-            ->assertSessionHasErrors(['restitution' => 'Cette déclaration de perte ne vous appartient pas.']);
+        // Introuvable, pas « ne vous appartient pas » : on ne confirme pas que la perte existe
+        $this->actingAs($this->finder)->post(route('citizen.matches.claim', [$this->lost, $this->found]))->assertNotFound();
+        $this->actingAs($this->finder)->post(route('citizen.matches.dismiss', [$this->lost, $this->found]))->assertNotFound();
 
         expect(Restitution::count())->toBe(0);
     });
 
-    test('on ne peut pas réclamer un objet qui ne correspond pas', function () {
+    test('on ne peut pas réclamer un objet qui ne correspond pas : même réponse qu\'un objet déjà réclamé', function () {
         $other = Declaration::factory()->found()->phone()->create(['identifier' => '111111111111111']);
 
         $this->actingAs($this->owner)->post(route('citizen.matches.claim', [$this->lost, $other]))
-            ->assertSessionHasErrors(['restitution' => 'Cet objet ne correspond pas à votre déclaration.']);
+            ->assertSessionHasErrors(['restitution' => "Cet objet n'est plus disponible pour une restitution."]);
+        expect(Restitution::count())->toBe(0);
     });
 });
 
@@ -151,7 +153,8 @@ describe('restitution confirmée par le propriétaire', function () {
         claim();
 
         $this->actingAs(User::factory()->create())->post(route('citizen.restitutions.confirm', Restitution::sole()))
-            ->assertSessionHasErrors(['restitution' => 'Vous ne faites pas partie de cette restitution.']);
+            ->assertNotFound();
+        expect(Restitution::sole()->status)->toBe(RestitutionStatus::Pending);
     });
 
     test("avec photo et numéro, l'objet restitué est enregistré tout seul dans C'est à moi", function () {

@@ -37,9 +37,9 @@ test("menu de l'autorité : signalements, jamais C'est à moi ni avis", function
 test("chaque espace reste réservé à son rôle", function () {
     $citizen = User::factory()->create();
 
-    $this->actingAs($this->authority)->get('/citoyen/c-est-a-moi')->assertForbidden();
-    $this->actingAs($this->authority)->get('/citoyen/objets-perdus')->assertForbidden();
-    $this->actingAs($citizen)->get('/autorite/objets-trouves')->assertForbidden();
+    $this->actingAs($this->authority)->get('/citoyen/c-est-a-moi')->assertNotFound();
+    $this->actingAs($this->authority)->get('/citoyen/objets-perdus')->assertNotFound();
+    $this->actingAs($citizen)->get('/autorite/objets-trouves')->assertNotFound();
 });
 
 test('les pages communes existent aussi dans /autorite, avec les liens de cet espace', function (string $url) {

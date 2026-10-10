@@ -99,11 +99,11 @@ class InboxController extends Controller
         return back()->with('status', "Message signalé à l'équipe GesKa. Ne répondez pas à son expéditeur.");
     }
 
-    /** Premier message du fil de ce message ; 403 si l'utilisateur n'y participe pas */
+    /** Premier message du fil de ce message ; introuvable (404) si l'utilisateur n'y participe pas */
     private function thread(Request $request, ContactMessage $message): ContactMessage
     {
         $root = $message->parent ?? $message;
-        abort_unless($root->declaration && $root->involves($request->user()), 403);
+        abort_unless($root->declaration && $root->involves($request->user()), 404);
 
         return $root;
     }

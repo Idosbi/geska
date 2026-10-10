@@ -23,8 +23,8 @@ beforeEach(function () {
 });
 
 test("seul l'admin accède au mini-admin", function (string $url) {
-    $this->actingAs(User::factory()->create())->get($url)->assertForbidden();
-    $this->actingAs(User::factory()->authority()->create())->get($url)->assertForbidden();
+    $this->actingAs(User::factory()->create())->get($url)->assertNotFound();
+    $this->actingAs(User::factory()->authority()->create())->get($url)->assertNotFound();
     $this->actingAs($this->admin)->get($url)->assertOk();
 })->with(['/admin', '/admin/suppressions', '/admin/avis', '/admin/messages', '/admin/autorites']);
 

@@ -102,7 +102,7 @@ describe("Je l'ai retrouvé", function () {
     test("on ne peut pas marquer retrouvée la perte de quelqu'un d'autre", function () {
         $loss = Declaration::factory()->lost()->create();
 
-        markFound($loss)->assertForbidden();
+        markFound($loss)->assertNotFound();
     });
 
     test('pas de « Je l\'ai retrouvé » pendant une restitution', function () {
@@ -198,7 +198,7 @@ describe("Je l'ai perdu", function () {
         loseAgain($this->record);
         loseAgain($this->record)->assertSessionHasErrors(['status' => 'Cet objet est déjà déclaré perdu.']);
 
-        loseAgain(Declaration::factory()->mine()->create())->assertForbidden();
+        loseAgain(Declaration::factory()->mine()->create())->assertNotFound();
     });
 });
 

@@ -88,10 +88,10 @@ final class RestitutionService
             $lost = $restitution->lostDeclaration;
             $found = $restitution->foundDeclaration;
 
+            // Un tiers ne doit pas apprendre que cette restitution existe : introuvable
+            abort_unless(in_array($user->id, [$lost->user_id, $found->user_id], true), 404);
             if ($user->id !== $lost->user_id) {
-                throw ValidationException::withMessages(['restitution' => $user->id === $found->user_id
-                    ? "C'est le propriétaire de l'objet qui confirme l'avoir récupéré."
-                    : 'Vous ne faites pas partie de cette restitution.']);
+                throw ValidationException::withMessages(['restitution' => "C'est le propriétaire de l'objet qui confirme l'avoir récupéré."]);
             }
 
             if ($restitution->isCompleted()) {
@@ -317,15 +317,21 @@ final class RestitutionService
      * La perte est bien au citoyen et encore recherchée, l'objet trouvé encore
      * disponible, et c'est une correspondance valide (même catégorie, numéro...).
      *
+     * La perte d'un autre compte, ou une déclaration qui n'est pas un objet trouvé,
+     * répond « introuvable » (404) : on ne confirme pas son existence.
+     *
      * @throws ValidationException
      */
     private function ensureValidMatch(User $user, Declaration $lost, Declaration $found): void
     {
+        abort_unless($lost->user_id === $user->id && $lost->type === DeclarationType::Lost, 404);
+        abort_unless($found->type === DeclarationType::Found, 404);
+
         $error = match (true) {
-            $lost->user_id !== $user->id || $lost->type !== DeclarationType::Lost => 'Cette déclaration de perte ne vous appartient pas.',
             $lost->status !== DeclarationStatus::Searching => "Cette déclaration n'est plus en recherche.",
-            $found->type !== DeclarationType::Found || $found->status !== DeclarationStatus::Found => "Cet objet n'est plus disponible pour une restitution.",
-            ! $this->matchFinder->find($lost)->contains('id', $found->id) => "Cet objet ne correspond pas à votre déclaration.",
+            // Même réponse qu'un objet déjà réclamé : rien n'est dit d'un objet qui ne correspond pas
+            $found->status !== DeclarationStatus::Found,
+            ! $this->matchFinder->find($lost)->contains('id', $found->id) => "Cet objet n'est plus disponible pour une restitution.",
             default => null,
         };
 
