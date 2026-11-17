@@ -40,11 +40,6 @@
                         <a href="{{ route('faq') }}" class="text-brand-600 hover:underline">Consulter la FAQ</a>
                     </div>
                 </div>
-                <p class="text-sm text-gray-500 flex items-start gap-2 px-1">
-                    <x-lucide name="info" class="w-4 h-4 mt-0.5 flex-shrink-0 text-gray-400" />
-                    <span>Pour joindre la personne qui a déclaré un objet, utilisez le bouton « Contacter » dans
-                        <a href="{{ route('browse') }}" class="text-brand-600 hover:underline">Parcourir</a>.</span>
-                </p>
             </div>
 
             <form method="POST" action="{{ route('contact.send') }}" class="md:col-span-3 bg-white rounded-2xl shadow-lg p-6 md:p-8 space-y-4"

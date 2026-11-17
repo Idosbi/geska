@@ -17,8 +17,8 @@ use App\Http\Controllers\Admin\UserController as AdminUserController;
 use App\Http\Controllers\Citizen\OnboardingController;
 use App\Http\Controllers\Citizen\ProfileController;
 use App\Http\Controllers\NotificationController;
-use App\Http\Controllers\Public\BrowseController;
 use App\Http\Controllers\Public\ConversationController;
+use App\Http\Controllers\Public\DeclarantContactController;
 use App\Http\Controllers\Public\HomeController;
 use App\Http\Controllers\Public\PageController;
 use App\Http\Controllers\Public\VerifyController;
@@ -43,9 +43,9 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', HomeController::class)->name('home');
 // 20 vérifications par minute : on ne doit pas pouvoir énumérer les numéros
 Route::get('/verifier', VerifyController::class)->middleware('throttle:20,1,verify')->name('verify');
-Route::get('/parcourir', [BrowseController::class, 'index'])->name('browse');
-// 5 messages par 10 minutes : "Contacter" ne doit pas servir à spammer les déclarants
-Route::post('/parcourir/{declaration}/contacter', [BrowseController::class, 'contact'])->middleware('throttle:5,10,contact-declarant')->name('browse.contact');
+// « Laisser un message » au déclarant, après avoir vérifié le numéro exact de son objet.
+// 5 messages par 10 minutes : on ne doit pas pouvoir spammer les déclarants
+Route::post('/declarations/{declaration}/contacter', DeclarantContactController::class)->middleware('throttle:5,10,contact-declarant')->name('declarations.contact');
 // Conversation d'un visiteur sans compte : lien signé reçu par email, valable pour ce fil seulement
 Route::get('/conversation/{message}', [ConversationController::class, 'show'])->middleware('signed')->name('conversation.show');
 Route::post('/conversation/{message}', [ConversationController::class, 'reply'])->middleware(['signed', 'throttle:5,10,conversation'])->name('conversation.reply');

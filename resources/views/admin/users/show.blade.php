@@ -101,7 +101,7 @@
                 <form method="POST" action="{{ route('admin.users.suspend', $user) }}" class="bg-white rounded-2xl shadow-2xl max-w-md w-full"
                       @submit.prevent="$el.reportValidity() && $store.confirm.submit($el, {
                           title: 'Suspendre ce compte ?',
-                          message: 'Il ne pourra plus se connecter, et ses déclarations disparaîtront de Parcourir et des rapprochements jusqu\'à la réactivation.',
+                          message: 'Il ne pourra plus se connecter, et ses déclarations disparaîtront des rapprochements jusqu\'à la réactivation.',
                           confirmLabel: 'Suspendre',
                           danger: true,
                       })">

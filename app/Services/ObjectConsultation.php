@@ -19,7 +19,7 @@ use Illuminate\Support\Facades\DB;
  *   approximative de la vérification. Alerte urgente pour un objet perdu ou volé ;
  *   simple ligne d'historique, sans notification, pour une fiche C'est à moi ;
  * - celui qui a vérifié le numéro exact peut laisser un message au déclarant,
- *   même pour un objet absent de Parcourir (fiche C'est à moi) : mémorisé en
+ *   fiche C'est à moi comprise : c'est le seul moyen de lui écrire, mémorisé en
  *   session, par compte ou pour le visiteur ;
  * - jamais pour une autorité (elle voit déjà le déclarant ; ne pas alerter
  *   pendant une enquête) ni pour son propre objet.

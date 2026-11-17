@@ -21,7 +21,7 @@ test('les pages sont ouvertes à tous et marquées actives dans la navbar', func
 test('la navbar et le pied de page montrent toutes les pages publiques', function () {
     $html = $this->get('/')->getContent();
 
-    foreach (['browse', 'verify', 'faq', 'about', 'contact'] as $key) {
+    foreach (['verify', 'faq', 'about', 'contact'] as $key) {
         expect($html)->toContain('data-nav="'.$key.'"');
     }
 });

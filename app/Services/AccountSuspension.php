@@ -11,8 +11,8 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * Suspension d'un compte citoyen par l'admin (docs/regles-et-parcours.md,
- * section 14) : plus de connexion, déclarations retirées de Parcourir et des
- * rapprochements (la vérification d'un numéro, elle, continue de signaler ses
+ * section 14) : plus de connexion, déclarations retirées des rapprochements
+ * (la vérification d'un numéro, elle, continue de signaler ses
  * objets perdus). Réversible : la réactivation rend tout visible.
  */
 final class AccountSuspension

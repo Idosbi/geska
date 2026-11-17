@@ -303,21 +303,6 @@ class Declaration extends Model
         $query->where('type', $type);
     }
 
-    /**
-     * Visibles dans « Parcourir » : pertes encore recherchées et objets trouvés
-     * encore disponibles. Jamais les fiches C'est à moi ni les objets en
-     * restitution ou restitués (section 13).
-     *
-     * @param Builder<Declaration> $query
-     */
-    public function scopeBrowsable(Builder $query): void
-    {
-        // Jamais les déclarations d'un compte suspendu (section 14)
-        $query->whereHas('user', fn (Builder $u) => $u->whereNull('suspended_at'));
-        $query->where(fn (Builder $q) => $q
-            ->where(fn (Builder $l) => $l->where('type', DeclarationType::Lost)->where('status', DeclarationStatus::Searching))
-            ->orWhere(fn (Builder $f) => $f->where('type', DeclarationType::Found)->where('status', DeclarationStatus::Found)));
-    }
 
     /**
      * Pertes en cours (recherchées ou en restitution) : les seules affichées

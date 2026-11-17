@@ -40,7 +40,7 @@ describe('ce que voit celui qui vérifie', function () {
             ->assertSee('Objet non recommandé')
             ->assertSee('Déclaré perdu ou volé à Koudougou')
             ->assertSee('data-leave-message', false)
-            ->assertSee(route('browse.contact', $this->loss), false);
+            ->assertSee(route('declarations.contact', $this->loss), false);
     });
 
     test("objet déclaré trouvé : quelqu'un l'a trouvé — jamais « non recommandé »", function () {
@@ -50,7 +50,7 @@ describe('ce que voit celui qui vérifie', function () {
             ->assertSee('data-found', false)
             ->assertSee("Quelqu&#039;un a déclaré avoir trouvé cet objet", false)
             ->assertDontSee('Objet non recommandé')
-            ->assertSee(route('browse.contact', $found), false)
+            ->assertSee(route('declarations.contact', $found), false)
             ->assertSee('Déclarez-le');
     });
 
@@ -88,7 +88,7 @@ describe('ce que voit celui qui vérifie', function () {
         verifyNumber($this->citizen, '490154203237518')
             ->assertSee('Objet non recommandé')
             ->assertSee('propriétaire enregistré')
-            ->assertSee(route('browse.contact', $record), false);
+            ->assertSee(route('declarations.contact', $record), false);
     });
 
     test('son propre objet : ni message ni notification', function () {
@@ -158,7 +158,7 @@ describe('laisser un message', function () {
         $record = Declaration::factory()->mine()->phone()->for($this->owner)->create(['identifier' => '490154203237518']);
         verifyNumber(null, '490154203237518');
 
-        $this->post(route('browse.contact', $record), [
+        $this->post(route('declarations.contact', $record), [
             'sender_name' => 'Awa', 'sender_email' => 'awa@example.com', 'message' => 'On me le propose au marché de Rood Woko.',
         ])->assertSessionHasNoErrors();
 
@@ -169,7 +169,7 @@ describe('laisser un message', function () {
     test('sans avoir vérifié le numéro, une fiche C\'est à moi reste injoignable', function () {
         $record = Declaration::factory()->mine()->phone()->for($this->owner)->create(['identifier' => '490154203237518']);
 
-        $this->post(route('browse.contact', $record), [
+        $this->post(route('declarations.contact', $record), [
             'sender_name' => 'Awa', 'sender_email' => 'awa@example.com', 'message' => 'Message sans vérification.',
         ])->assertNotFound();
     });
@@ -178,7 +178,7 @@ describe('laisser un message', function () {
         $record = Declaration::factory()->mine()->phone()->for($this->owner)->create(['identifier' => '490154203237518']);
         verifyNumber($this->citizen, '490154203237518');
 
-        $this->actingAs(User::factory()->create())->post(route('browse.contact', $record), ['message' => 'Je n\'ai rien vérifié.'])
+        $this->actingAs(User::factory()->create())->post(route('declarations.contact', $record), ['message' => 'Je n\'ai rien vérifié.'])
             ->assertNotFound();
     });
 
@@ -186,7 +186,7 @@ describe('laisser un message', function () {
         $url = '/verifier?category=phone&identifier=356938035643809';
         verifyNumber(null);
 
-        $this->from($url)->followingRedirects()->post(route('browse.contact', $this->loss), [
+        $this->from($url)->followingRedirects()->post(route('declarations.contact', $this->loss), [
             'declaration_id' => $this->loss->id, 'message' => 'court',
         ])->assertSee('messageOpen: true', false);
     });

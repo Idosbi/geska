@@ -236,7 +236,7 @@
             <form method="POST" :action="suspendAction.replace('__ID__', target.id)" class="bg-white rounded-2xl shadow-2xl max-w-md w-full"
                   @submit.prevent="$el.reportValidity() && $store.confirm.submit($el, {
                       title: 'Suspendre ce compte autorité ?',
-                      message: 'Le service ne pourra plus se connecter, et ses signalements disparaîtront de Parcourir et des rapprochements jusqu\'à la réactivation. Rien n\'est supprimé.',
+                      message: 'Le service ne pourra plus se connecter, et ses signalements disparaîtront des rapprochements jusqu\'à la réactivation. Rien n\'est supprimé.',
                       confirmLabel: 'Suspendre',
                       danger: true,
                   })">

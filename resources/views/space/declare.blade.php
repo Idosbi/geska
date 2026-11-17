@@ -124,7 +124,7 @@
                      // Numéro vérifié dès la saisie et au bouton « Suivant » : mal formé, ou déjà revendiqué par un autre compte
                      conflict: null,
                      numberError: null,
-                     contactAction: @js(route('browse.contact', '__ID__')),
+                     contactAction: @js(route('declarations.contact', '__ID__')),
                      number() { return (this.isIdDocument ? this.$refs.documentNumber : this.$refs.identifier).value },
                      async checkNumber() {
                          const identifier = this.number();

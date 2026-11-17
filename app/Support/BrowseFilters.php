@@ -11,16 +11,12 @@ use Illuminate\Validation\Rule;
 
 /**
  * Filtres des listes d'objets : type, catégorie, ville, recherche, tri par date.
- * Partagés par « Parcourir » (public et autorité) et les listes de l'espace
- * autorité, qui peuvent en plus rechercher par numéro
- * (docs/regles-et-parcours.md, sections 9, 13 et 15).
+ * Utilisés par les listes de l'espace autorité (dont « Tous mes signalements »),
+ * qui peuvent en plus rechercher par numéro (docs/regles-et-parcours.md, section 15).
  */
 final class BrowseFilters
 {
-    /** « Parcourir » public : cartes */
-    public const PER_PAGE = 15;
-
-    /** Tableaux de l'autorité (listes et Parcourir) */
+    /** Tableaux de l'autorité */
     public const PER_PAGE_TABLE = 25;
 
     public const SORTS = ['recent' => 'Plus récents', 'ancien' => 'Plus anciens'];
@@ -39,18 +35,6 @@ final class BrowseFilters
         ];
     }
 
-    /**
-     * Déclarations visibles dans « Parcourir », filtrées. La recherche porte sur
-     * le nom, le lieu et la description ; avec $searchIdentifiers, aussi sur le
-     * numéro (jamais pour le public : il ne doit pas pouvoir le deviner).
-     *
-     * @param array<string, string|null> $filters
-     * @return Builder<Declaration>
-     */
-    public static function query(array $filters, bool $searchIdentifiers = false): Builder
-    {
-        return self::apply(Declaration::query()->browsable(), $filters, $searchIdentifiers);
-    }
 
     /**
      * Applique les filtres et le tri à une requête de déclarations (requête

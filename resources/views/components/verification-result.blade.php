@@ -67,7 +67,7 @@
             {{-- Fenêtre « Laisser un message » : ouvre une conversation sur GesKa (section 9) --}}
             <div x-show="messageOpen" x-transition.opacity style="display: none" @keydown.escape.window="messageOpen = false"
                  class="fixed inset-0 z-[80] flex items-center justify-center p-4 bg-gray-900/60" @click.self="messageOpen = false" role="dialog" aria-modal="true">
-                <form method="POST" action="{{ route('browse.contact', $d) }}" class="bg-white rounded-2xl shadow-2xl max-w-md w-full max-h-[90vh] overflow-y-auto text-left">
+                <form method="POST" action="{{ route('declarations.contact', $d) }}" class="bg-white rounded-2xl shadow-2xl max-w-md w-full max-h-[90vh] overflow-y-auto text-left">
                     @csrf
                     <input type="hidden" name="declaration_id" value="{{ $d->id }}">
                     <div class="p-6 border-b border-gray-100 flex items-start justify-between gap-4">

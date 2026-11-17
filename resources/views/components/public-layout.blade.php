@@ -15,16 +15,15 @@
 
     // Liens de la navbar ; une page pas encore construite n'apparaît pas
     $links = collect([
-        ['key' => 'browse', 'route' => 'browse', 'label' => 'Parcourir', 'icon' => 'layout-grid'],
         ['key' => 'verify', 'route' => 'verify', 'label' => 'Vérifier', 'icon' => 'search-check'],
         ['key' => 'faq', 'route' => 'faq', 'label' => 'FAQ', 'icon' => 'circle-help'],
         ['key' => 'about', 'route' => 'about', 'label' => 'À propos', 'icon' => 'info'],
         ['key' => 'contact', 'route' => 'contact', 'label' => 'Contact', 'icon' => 'mail'],
     ])->filter(fn ($link) => Route::has($link['route']));
 
-    // Barre du haut : sans « Parcourir » ni « Vérifier » (on y accède depuis le moteur
-    // de recherche de l'accueil et le pied de page)
-    $navLinks = $links->reject(fn ($link) => in_array($link['key'], ['browse', 'verify'], true));
+    // Barre du haut : sans « Vérifier » (on y accède depuis le moteur de recherche
+    // de l'accueil et le pied de page)
+    $navLinks = $links->reject(fn ($link) => $link['key'] === 'verify');
 
     // "Déclarer" (pied de page ; barre du haut pour un compte connecté) : visiteur →
     // connexion (middleware auth), citoyen ou autorité → le formulaire de son
@@ -168,7 +167,7 @@
                     <div>
                         <h2 class="font-semibold text-white mb-4">Liens utiles</h2>
                         <ul class="space-y-2 text-sm">
-                            @foreach ($links->whereIn('key', ['browse', 'faq', 'about', 'contact']) as $link)
+                            @foreach ($links->whereIn('key', ['faq', 'about', 'contact']) as $link)
                                 <li><a href="{{ route($link['route']) }}" class="hover:text-brand-400 transition-colors">{{ $link['label'] }}</a></li>
                             @endforeach
                             @guest

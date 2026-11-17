@@ -41,7 +41,7 @@ final class Faq
             ['q' => 'Comment se passe une restitution ?',
              'a' => "Quand un objet trouvé correspond à votre perte, vous confirmez que c'est le vôtre : vous voyez alors les coordonnées de l'autre personne pour convenir d'une remise. Dès que vous confirmez avoir récupéré votre objet, la restitution est terminée."],
             ['q' => 'Mes coordonnées sont-elles visibles par tout le monde ?',
-             'a' => "Non. Dans « Parcourir », personne ne voit votre nom, votre téléphone ou votre email. On vous contacte par le bouton « Contacter », relayé par GesKa. Vos coordonnées ne sont partagées qu'avec l'autre partie d'une restitution."],
+             'a' => "Non. Celui qui vérifie le numéro de votre objet ne voit ni votre téléphone ni votre email : il peut seulement vous laisser un message, relayé par GesKa. Vos coordonnées ne sont partagées qu'avec l'autre partie d'une restitution."],
             ['q' => "Le numéro de ma pièce d'identité est-il public ?",
              'a' => "Jamais. Il sert uniquement à rapprocher une pièce perdue d'une pièce trouvée, et à la vérification par le numéro exact."],
             ['q' => 'Comment la police et la gendarmerie utilisent-elles GesKa ?',

@@ -2,7 +2,7 @@
     Filtres de « Parcourir » (App\Support\BrowseFilters) : recherche, type,
     catégorie, ville. Envoi en GET : l'adresse de la page reste partageable.
 
-    <x-browse-filters :action="route('browse')" :filters="$filters" />
+    <x-browse-filters :action="space_route('browse')" :filters="$filters" />
     - identifiers : la recherche porte aussi sur le numéro (autorité)
     - types       : choix Perdus / Trouvés (inutile dans une liste d'un seul type)
     - sortable    : tri par date (plus récents / plus anciens)

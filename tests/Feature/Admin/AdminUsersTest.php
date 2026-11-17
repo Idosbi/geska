@@ -88,12 +88,11 @@ describe('suspension', function () {
         $this->assertGuest();
     });
 
-    test('ses déclarations disparaissent de Parcourir et des rapprochements ; la vérification les signale toujours', function () {
+    test('ses déclarations disparaissent des rapprochements ; la vérification les signale toujours', function () {
         $loss = Declaration::factory()->lost()->phone()->for($this->citizen)->create(['title' => 'Tecno de Awa', 'identifier' => '356938035643809']);
         suspend($this->citizen);
         auth()->logout();
 
-        $this->get('/parcourir')->assertDontSee('Tecno de Awa');
         $this->get('/verifier?category=phone&identifier=356938035643809')->assertSee('data-verification="flagged"', false);
 
         // Un objet trouvé au même numéro ne la rapproche pas
@@ -115,15 +114,18 @@ describe('suspension', function () {
         suspend(User::factory()->authority()->create())->assertSessionHasErrors('status');
     });
 
-    test('réactiver : de nouveau visible, le citoyen est prévenu', function () {
-        Declaration::factory()->lost()->for($this->citizen)->create(['title' => 'Tecno de Awa']);
+    test('réactiver : de nouveau rapprochée, le citoyen est prévenu', function () {
+        Declaration::factory()->lost()->phone()->for($this->citizen)->create(['title' => 'Tecno de Awa', 'identifier' => '356938035643809']);
         suspend($this->citizen);
 
         $this->actingAs($this->admin)->post(route('admin.users.reactivate', $this->citizen))->assertSessionHasNoErrors();
 
         expect($this->citizen->fresh()->isSuspended())->toBeFalse();
         Notification::assertSentTo($this->citizen, AccountReactivated::class);
-        auth()->logout();
-        $this->get('/parcourir')->assertSee('Tecno de Awa');
+        $this->actingAs(User::factory()->create())->post('/citoyen/declarer', [
+            'type' => 'found', 'category' => 'phone', 'brand' => 'Tecno', 'identifier' => '356938035643809',
+            'description' => 'Trouvé', 'event_date' => now()->toDateString(), 'city' => 'Kaya', 'location' => 'Gare',
+        ])->assertSessionHasNoErrors();
+        Notification::assertSentTo($this->citizen, MatchFound::class);
     });
 });

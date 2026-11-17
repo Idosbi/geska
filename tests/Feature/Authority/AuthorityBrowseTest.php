@@ -40,8 +40,6 @@ describe('Tous mes signalements', function () {
             ->assertSee('B123456789')
             ->assertDontSee('Autre objet');
 
-        auth()->logout();
-        $this->get('/parcourir?q=B123456789')->assertSee('data-total="0"', false);
     });
 
     test("le lien du menu s'appelle « Tous mes signalements » et reste réservé à l'autorité", function () {

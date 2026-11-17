@@ -11,7 +11,7 @@ use Illuminate\View\View;
 
 /**
  * Conversation d'un visiteur sans compte (docs/regles-et-parcours.md, section 9) :
- * il a écrit à un déclarant depuis « Parcourir » ou « Vérifier », et reçoit par
+ * il a écrit à un déclarant depuis le résultat de « Vérifier », et reçoit par
  * email un lien signé (middleware `signed`, routes/web.php) vers cette page, où il
  * lit les réponses et répond. Le lien ne donne accès qu'à cette conversation ; ni
  * nom ni coordonnées du déclarant n'y figurent.
