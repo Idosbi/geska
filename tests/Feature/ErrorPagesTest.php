@@ -68,14 +68,16 @@ test('429 : limite de vérifications atteinte, avec le délai avant de réessaye
         $this->get('/verifier')->assertOk();
     }
 
-    $this->get('/verifier')->assertTooManyRequests()
+    $html = $this->get('/verifier')->assertTooManyRequests()
         ->assertSee('data-error="429"', false)
         ->assertSee('Trop de tentatives')
-        ->assertSee('data-wait', false)
-        ->assertSee('seconde');
+        ->getContent();
+
+    // Délai restant de la fenêtre d'une minute : « dans 42 secondes » ou « dans 1 minute » selon l'instant
+    expect($html)->toMatch('/<strong data-wait>dans \d+ (secondes?|minute)<\/strong>/');
 });
 
-test('419, 500 et 503 : pages au style du site, sans détail technique', function (int $status, string $title) {
+test('413, 419, 500 et 503 : pages au style du site, sans détail technique', function (int $status, string $title) {
     Route::middleware('web')->get('/_erreur/{status}', fn (int $status) => abort($status));
 
     $this->get('/_erreur/'.$status)->assertStatus($status)
@@ -84,6 +86,7 @@ test('419, 500 et 503 : pages au style du site, sans détail technique', functio
         ->assertDontSee('Whoops')
         ->assertDontSee('Server Error');
 })->with([
+    [413, 'Photo trop lourde'],
     [419, 'Votre session a expiré'],
     [500, 'Un problème est survenu'],
     [503, 'GesKa est en maintenance'],

@@ -153,8 +153,9 @@ describe('suppression', function () {
     test('depuis la page détails, la suppression ramène à la liste', function () {
         $declaration = Declaration::factory()->found()->for($this->citizen)->create();
 
+        // Un objet trouvé demande la raison de sa suppression (FoundDeletionTest)
         $this->actingAs($this->citizen)->from(route('citizen.declarations.show', $declaration))
-            ->delete(route('citizen.declarations.destroy', $declaration))
+            ->delete(route('citizen.declarations.destroy', $declaration), ['reason' => 'mistake'])
             ->assertRedirect(route('citizen.found'));
     });
 

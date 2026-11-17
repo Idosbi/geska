@@ -43,14 +43,18 @@
     // Formulaire refusé : la fenêtre se rouvre avec les erreurs
     $foundErrors = $errors->getBag('markFound'.$d->id);
     $lostErrors = $errors->getBag('loseAgain'.$d->id);
+    $deleteErrors = $errors->getBag('deleteFound');
     $reopenFound = $foundErrors->any();
     $reopenLost = $lostErrors->any();
+    // Objet trouvé : la suppression passe par une fenêtre qui demande la raison
+    $asksDeletionReason = $canDelete && $d->type === DeclarationType::Found;
+    $reopenDelete = $asksDeletionReason && $deleteErrors->any();
 
     $inputClass = 'block mt-1 w-full border-gray-300 rounded-xl shadow-sm focus:border-brand-500 focus:ring-brand-500 text-sm';
 @endphp
 
 <x-space-layout :title="$d->title" :active="$list">
-    <div x-data="{ recoverOpen: false, confirmOpen: false, foundOpen: @js($reopenFound), lostOpen: @js($reopenLost) }" class="max-w-6xl" data-details="{{ $d->id }}">
+    <div x-data="{ recoverOpen: false, confirmOpen: false, foundOpen: @js($reopenFound), lostOpen: @js($reopenLost), deleteOpen: @js($reopenDelete) }" class="max-w-6xl" data-details="{{ $d->id }}">
         <a href="{{ space_route($list) }}" class="inline-flex items-center gap-1 text-sm text-gray-500 hover:text-gray-700 mb-6">
             <x-lucide name="chevron-left" class="w-4 h-4" /> {{ $listTitle }}
         </a>
@@ -214,7 +218,12 @@
                                     </button>
                                 @endif
 
-                                @if ($canDelete)
+                                @if ($asksDeletionReason)
+                                    <button type="button" @click="deleteOpen = true" data-delete-found
+                                            class="sm:ml-auto w-full sm:w-auto px-4 py-2.5 rounded-xl text-gray-500 text-sm font-medium inline-flex items-center justify-center gap-1.5 hover:bg-red-50 hover:text-red-600">
+                                        <x-lucide name="trash-2" class="w-4 h-4" /> Supprimer
+                                    </button>
+                                @elseif ($canDelete)
                                     <form method="POST" action="{{ space_route('declarations.destroy', $d) }}" class="sm:ml-auto"
                                           @submit.prevent="$store.confirm.submit($el, {
                                               title: 'Supprimer cette déclaration ?',
@@ -588,6 +597,60 @@
                     <div class="px-6 pb-6 flex gap-3">
                         <button type="button" @click="lostOpen = false" class="flex-1 py-2.5 rounded-xl border border-gray-200 text-gray-600 font-medium hover:bg-gray-50">Annuler</button>
                         <button type="submit" class="flex-1 py-2.5 rounded-xl bg-red-600 text-white font-semibold hover:bg-red-700">Déclarer perdu</button>
+                    </div>
+                </form>
+            </div>
+        @endif
+
+        {{-- Fenêtre « Supprimer » d'un objet trouvé : raison obligatoire, transmise à l'équipe GesKa --}}
+        @if ($asksDeletionReason)
+            <div x-show="deleteOpen" x-transition.opacity style="display: none" @keydown.escape.window="deleteOpen = false"
+                 class="fixed inset-0 z-[80] flex items-center justify-center p-4 bg-gray-900/60" @click.self="deleteOpen = false" role="dialog" aria-modal="true">
+                <form method="POST" action="{{ space_route('declarations.destroy', $d) }}" data-delete-reason
+                      x-data="{ reason: @js(old('reason')) }"
+                      class="bg-white rounded-2xl shadow-2xl max-w-md w-full max-h-[90vh] overflow-y-auto"
+                      @submit.prevent="$el.reportValidity() && $store.confirm.submit($el, {
+                          title: 'Supprimer cet objet trouvé ?',
+                          message: 'Son propriétaire ne pourra plus le retrouver sur GesKa.',
+                          subject: @js($d->confirmSubject()),
+                          confirmLabel: 'Supprimer',
+                          danger: true,
+                      })">
+                    @csrf
+                    @method('DELETE')
+                    <div class="p-6 border-b border-gray-100 flex items-center justify-between gap-4">
+                        <h3 class="text-lg font-bold text-gray-800">Pourquoi supprimer cet objet ?</h3>
+                        <button type="button" @click="deleteOpen = false" class="p-2 rounded-lg text-gray-400 hover:bg-gray-100" aria-label="Fermer">
+                            <x-lucide name="x" class="w-5 h-5" />
+                        </button>
+                    </div>
+                    <div class="p-6 space-y-4">
+                        <p class="flex items-start gap-2 p-3 rounded-xl bg-amber-50 border border-amber-100 text-sm text-amber-800">
+                            <x-lucide name="triangle-alert" class="w-4 h-4 mt-0.5 flex-shrink-0" />
+                            <span>Quelqu'un cherche peut-être cet objet. Indiquez la raison de la suppression : elle est transmise à l'équipe GesKa.</span>
+                        </p>
+                        <fieldset class="space-y-2">
+                            <legend class="sr-only">Raison de la suppression</legend>
+                            @foreach ($deletionReasons as $key => $label)
+                                <label class="flex items-center gap-3 p-3 rounded-xl border border-gray-200 cursor-pointer text-sm text-gray-700 has-[:checked]:border-brand-400 has-[:checked]:bg-brand-50">
+                                    <input type="radio" name="reason" value="{{ $key }}" x-model="reason" required class="text-brand-600 focus:ring-brand-500">
+                                    {{ $label }}
+                                </label>
+                            @endforeach
+                        </fieldset>
+                        <x-input-error :messages="$deleteErrors->get('reason')" />
+                        <div>
+                            <label for="deletion_details" class="block font-medium text-sm text-gray-700">
+                                Précisez <span x-show="reason === 'other'">*</span><span x-show="reason !== 'other'" class="text-gray-400 font-normal">(facultatif)</span>
+                            </label>
+                            <textarea id="deletion_details" name="details" rows="3" minlength="10" maxlength="400" :required="reason === 'other'"
+                                      class="{{ $inputClass }} resize-none" placeholder="Ex : rendu au propriétaire au marché de Rood Woko le 12 octobre">{{ old('details') }}</textarea>
+                            <x-input-error :messages="$deleteErrors->get('details')" class="mt-2" />
+                        </div>
+                    </div>
+                    <div class="px-6 pb-6 flex gap-3">
+                        <button type="button" @click="deleteOpen = false" class="flex-1 py-2.5 rounded-xl border border-gray-200 text-gray-600 font-medium hover:bg-gray-50">Annuler</button>
+                        <button type="submit" class="flex-1 py-2.5 rounded-xl bg-red-600 text-white font-semibold hover:bg-red-700">Supprimer</button>
                     </div>
                 </form>
             </div>

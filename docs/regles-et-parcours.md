@@ -117,6 +117,14 @@ Les anciennes valeurs de la maquette `verify`, `flagged`, `safe` ne sont pas rep
 ### Supprimer une déclaration
 
 - Par son auteur, avec confirmation.
+- **Objet trouvé** (décision du 17 novembre 2026) : une fenêtre demande **la raison** de la
+  suppression, obligatoire — « Je l'ai rendu directement à son propriétaire », « Je l'ai
+  remis à la police ou à la gendarmerie » (pas pour une autorité), « Je me suis trompé en le
+  déclarant », ou « Autre raison » à préciser (10 caractères min.). Quelqu'un cherche
+  peut-être cet objet : il n'est pas effacé mais placé dans la **corbeille de l'admin**
+  avec le motif « Supprimé par le déclarant : … », restaurable `geska.trash_days` jours,
+  puis effacé. Une perte ou une fiche C'est à moi se supprime toujours définitivement,
+  sans raison.
 - Interdit pendant une restitution, et pour une fiche « C'est à moi » dont l'objet est
   actuellement déclaré perdu.
 - Une photo partagée (perte déclarée depuis une fiche) n'est effacée du disque que
@@ -235,9 +243,9 @@ validation (décision du 1er octobre 2026).
 
 - Un signalement perdu/volé l'emporte toujours sur une fiche C'est à moi.
 - **Objet de quelqu'un d'autre** (citoyen ou visiteur) : bouton **« Laisser un message »**
-  directement dans le résultat (message relayé comme « Contacter » ; un visiteur donne son
-  nom et son email), même pour une fiche C'est à moi absente de Parcourir. Le message
-  n'est possible qu'après avoir vérifié le numéro exact (mémorisé en session, par compte
+  directement dans le résultat (un visiteur donne son nom et son email), fiche C'est à moi
+  comprise. C'est **le seul moyen** d'écrire à un déclarant (il n'y a plus de page
+  Parcourir). Le message n'est possible qu'après avoir vérifié le numéro exact (mémorisé en session, par compte
   ou pour le visiteur). Invitation à **déclarer l'objet** (« Vous l'avez trouvé ? » /
   « C'est le vôtre ? ») : la déclaration sera rapprochée automatiquement ; un visiteur est
   invité à se connecter pour le faire.
@@ -293,16 +301,16 @@ validation (décision du 1er octobre 2026).
 
 ## 9. Visibilité des données
 
-| Donnée | Public (Parcourir) | Après vérification du numéro exact | Restitution en cours | Admin / autorité |
+| Donnée | Public (aucune liste d'objets) | Après vérification du numéro exact | Restitution en cours | Admin / autorité |
 |---|---|---|---|---|
-| Titre, catégorie, ville, lieu, date, photo | ✅ | ✅ | ✅ | ✅ |
+| Titre, catégorie, ville, lieu, date, photo | ❌ | ✅ | ✅ | ✅ |
 | Numéro (IMEI / MAC / pièce) | ❌ jamais | déjà connu du consultant | ✅ | ✅ |
 | Nom du déclarant | ❌ | ✅ connecté · ❌ visiteur | ✅ | ✅ |
 | Téléphone du déclarant | ❌ | ❌ (règle fixe) | ✅ | ✅ |
 | Email du déclarant | ❌ | ❌ | ✅ | ✅ |
 
-- Hors restitution, on contacte un déclarant uniquement via le bouton **« Contacter »**,
-  qui ouvre une **conversation** (décision du 1er octobre 2026) : les deux personnes se
+- Hors restitution, on contacte un déclarant uniquement par **« Laisser un message »**,
+  après avoir vérifié le numéro exact de son objet ; le message ouvre une **conversation** (décision du 1er octobre 2026) : les deux personnes se
   répondent **sur GesKa**, dans leur boîte de réception, et **aucune ne voit l'email de
   l'autre** — ni à l'écran, ni dans les emails de notification (pas de `Reply-To`). Le
   déclarant voit le nom de celui qui lui écrit ; l'inverse jamais (« le déclarant »).
@@ -406,8 +414,8 @@ profil, Modifier mon profil, Nouvelle déclaration, rubriques de Paramètres.
 |---|---|
 | Accueil `/` | hero avec vérification rapide, aide IMEI / MAC, chiffres réels (objets déclarés, restitués, citoyens, villes), 3 derniers avis publiés (prénom + initiale), appel à l'action |
 | Vérifier `/verifier` | numéro exact, aucune donnée du déclarant ; 20 vérifications par minute |
-| Parcourir `/parcourir` | pertes recherchées et objets trouvés disponibles (jamais C'est à moi, restitution ou restitué) ; filtres type / catégorie / ville / recherche ; 15 par page ; jamais de numéro ni de nom ; bouton « Contacter » (une seule fenêtre pour la page) |
-| « Contacter » | visiteur : nom + email ; connecté : ceux du compte ; message dans les Messages du déclarant, relayé par email avec Reply-To ; jamais sa propre déclaration ; 5 messages / 10 min |
+| ~~Parcourir~~ | **retirée** (décision du 10 octobre 2026) : aucune liste publique d'objets, `/parcourir` répond 404 ; on ne trouve un objet que par son numéro exact |
+| « Laisser un message » | depuis le résultat de Vérifier (ou le formulaire de déclaration, numéro revendiqué), **seulement après avoir vérifié le numéro exact** — sinon 404 ; visiteur : nom + email ; connecté : ceux du compte ; message dans les Messages du déclarant ; jamais sa propre déclaration ; 5 messages / 10 min (`POST /declarations/{id}/contacter`) |
 | FAQ `/faq` | même liste que « Aide et support » (`App\Support\Faq`) |
 | À propos `/a-propos` | mission, valeurs, chiffres réels, équipe, partenaires |
 | Contact `/contact` | message à l'équipe (nom, email, sujet, message ; connecté : compte), lu par l'admin ; 5 messages / 10 min |
@@ -423,6 +431,7 @@ quoi repartir (Mon espace ou Accueil, Vérifier un numéro) et jamais de détail
 | 404 | espace d'un autre rôle, objet ou conversation d'un autre compte (section 16) | la même page « Page introuvable », sans rien révéler |
 | 403 | action refusée sur son propre objet (supprimer pendant une restitution) | « Action non autorisée » |
 | 403 | lien de conversation d'un visiteur sans signature valide (section 9) | « Lien non valide » : rouvrir le lien du dernier email |
+| 413 | photo trop lourde pour le serveur (au-delà de la limite d'envoi de PHP) | « Photo trop lourde » : revenir au formulaire, rien n'a été enregistré |
 | 419 | formulaire resté ouvert trop longtemps | « Votre session a expiré » : revenir et recommencer, rien n'a été enregistré |
 | 429 | limite de fréquence (vérifications, « Contacter », réponses, contact) | « Trop de tentatives », avec le délai avant de réessayer ; le compte n'est pas bloqué |
 | 500 | erreur interne | « Un problème est survenu », email de contact |
@@ -472,7 +481,7 @@ de compte, Avis, Messages à l'équipe · **Comptes** : Comptes autorité), `/ad
   restitutions terminées, ses déclarations (tableau), ses avis. **Suspendre** (motif
   obligatoire, envoyé par email ; refusé pendant une restitution en cours) : plus de
   connexion — une session ouverte est fermée à la requête suivante —, déclarations
-  retirées de Parcourir et des rapprochements (la vérification d'un numéro continue de
+  retirées des rapprochements (la vérification d'un numéro continue de
   signaler ses objets perdus). **Réactiver** : tout redevient visible, le citoyen est prévenu.
 - **Mon compte** (admin) : email de connexion (mot de passe actuel exigé) et mot de passe ;
   mêmes blocs que « Gérer mon compte » des autres espaces (composants `x-account.*`).
@@ -490,7 +499,8 @@ de compte, Avis, Messages à l'équipe · **Comptes** : Comptes autorité), `/ad
 - **Double authentification** (Mon compte) : code à 6 chiffres d'une application (TOTP,
   `App\Support\Totp`), demandé après le mot de passe. Clé chiffrée en base, activée
   seulement après un premier code valide. Téléphone perdu : un autre administrateur la retire.
-- **Corbeille** : une déclaration supprimée par l'équipe reste restaurable
+- **Corbeille** : une déclaration supprimée par l'équipe, ou un objet trouvé supprimé par
+  son déclarant (avec sa raison, section 4), reste restaurable
   `geska.trash_days` jours (30), puis est effacée avec sa photo (`model:prune`, tâche
   planifiée quotidienne). Supprimée par son auteur, elle l'est définitivement.
 - **Numéros en double** : un numéro déjà enregistré dans C'est à moi par un autre compte

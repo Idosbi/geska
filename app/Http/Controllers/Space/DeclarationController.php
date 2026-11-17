@@ -6,6 +6,7 @@ use App\Enums\DeclarationStatus;
 use App\Enums\DeclarationType;
 use App\Http\Controllers\Controller;
 use App\Models\Declaration;
+use App\Models\User;
 use App\Services\MatchFinder;
 use App\Services\ObjectConsultation;
 use App\Support\BrowseFilters;
@@ -14,6 +15,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 /**
@@ -159,6 +161,25 @@ class DeclarationController extends Controller
             'lastLoss' => $isRecord && $declaration->status === DeclarationStatus::Owned
                 ? $declaration->lossDeclarations()->latest('id')->first()
                 : null,
+            // Objet trouvé : la suppression demande une raison
+            'deletionReasons' => self::foundDeletionReasons(auth()->user()),
+        ]);
+    }
+
+    /**
+     * Raisons proposées pour supprimer un objet trouvé (docs/regles-et-parcours.md,
+     * section 4). « Autre » demande une précision écrite.
+     *
+     * @return array<string, string>
+     */
+    public static function foundDeletionReasons(User $user): array
+    {
+        return array_filter([
+            'returned' => "Je l'ai rendu directement à son propriétaire",
+            // Une autorité est elle-même la police ou la gendarmerie
+            'authority' => $user->isAuthority() ? null : "Je l'ai remis à la police ou à la gendarmerie",
+            'mistake' => "Je me suis trompé en le déclarant",
+            'other' => 'Autre raison',
         ]);
     }
 
@@ -167,6 +188,28 @@ class DeclarationController extends Controller
         Gate::authorize('delete', $declaration);
 
         $list = self::listOf($declaration);
+
+        // Objet trouvé : la raison est obligatoire, et l'équipe la retrouve dans sa corbeille
+        // (restaurable geska.trash_days jours, puis effacé) : quelqu'un cherche peut-être cet objet
+        if ($declaration->type === DeclarationType::Found) {
+            $reasons = self::foundDeletionReasons($request->user());
+            $data = $request->validateWithBag('deleteFound', [
+                'reason' => ['required', Rule::in(array_keys($reasons))],
+                'details' => [$request->input('reason') === 'other' ? 'required' : 'nullable', 'string', 'min:10', 'max:400'],
+            ], [
+                'reason.required' => 'Indiquez pourquoi vous supprimez cet objet.',
+                'details.required' => 'Précisez la raison.',
+            ]);
+
+            $reason = $data['reason'] === 'other'
+                ? $data['details']
+                : $reasons[$data['reason']].(filled($data['details'] ?? null) ? ' — '.$data['details'] : '');
+            $declaration->forceFill(['deletion_reason' => 'Supprimé par le déclarant : '.$reason])->save();
+            $declaration->delete();
+
+            return redirect(Space::route($list))->with('status', 'Déclaration supprimée. Merci d\'avoir indiqué la raison.');
+        }
+
         $declaration->forceDelete(); // par son auteur : définitif (la corbeille est celle de l'admin)
 
         // Jamais "back()" : la page détails de l'objet n'existe plus

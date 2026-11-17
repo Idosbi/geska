@@ -1,9 +1,9 @@
-{{-- Corbeille : déclarations supprimées par l'équipe, restaurables pendant geska.trash_days jours --}}
+{{-- Corbeille : déclarations supprimées par l'équipe, et objets trouvés supprimés par leur déclarant (avec sa raison) ; restaurables pendant geska.trash_days jours --}}
 @php $days = config('geska.trash_days'); @endphp
 
 <x-space-layout title="Corbeille" active="trash">
     <p class="text-gray-500 mb-6">
-        Déclarations supprimées par l'équipe. Elles ne sont plus visibles sur le site ; vous pouvez les restaurer pendant {{ $days }} jours,
+        Déclarations supprimées par l'équipe, et objets trouvés supprimés par leur déclarant, avec la raison qu'il a donnée. Elles ne sont plus visibles sur le site ; vous pouvez les restaurer pendant {{ $days }} jours,
         après quoi elles sont effacées pour de bon, photo comprise.
     </p>
 
