@@ -135,7 +135,8 @@ describe('supprimer', function () {
         $this->actingAs($this->admin)->delete(route('admin.declarations.destroy', $loss), ['reason' => 'Déclaration en double.'])
             ->assertRedirect(route('admin.declarations'));
 
-        expect($loss->fresh())->toBeNull();
+        expect($loss->fresh()->trashed())->toBeTrue()          // corbeille, restaurable
+            ->and($loss->fresh()->deletion_reason)->toBe('Déclaration en double.');
         Notification::assertSentTo($this->owner, DeclarationModerated::class, fn ($n) => $n->action === 'deleted'
             && str_contains($n->toArray($this->owner)['message'], 'Déclaration en double.')
             && $n->toArray($this->owner)['link'] === route('citizen.lost', absolute: false));

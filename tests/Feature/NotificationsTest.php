@@ -31,11 +31,12 @@ test('le badge de la cloche compte les notifications non lues', function () {
         ->assertSeeInOrder(['data-unread', '2'], false);
 });
 
-test('ouvrir une notification la marque comme lue et mène à son lien', function () {
-    $notification = notify($this->citizen, 'Message reçu', '/citoyen/messages');
+test('ouvrir une notification l\'affiche dans la boîte de réception et la marque comme lue', function () {
+    $notification = notify($this->citizen, 'Message reçu', '/citoyen/objets-trouves');
+    $opened = route('citizen.inbox', ['ouvrir' => 'n-'.$notification->id]);
 
-    $this->actingAs($this->citizen)->post(route('notifications.open', $notification->id))
-        ->assertRedirect('/citoyen/messages');
+    $this->actingAs($this->citizen)->post(route('notifications.open', $notification->id))->assertRedirect($opened);
+    $this->actingAs($this->citizen)->get($opened)->assertSee('/citoyen/objets-trouves', false);
 
     expect($notification->fresh()->read_at)->not->toBeNull();
 });

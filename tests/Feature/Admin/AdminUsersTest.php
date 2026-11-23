@@ -110,8 +110,11 @@ describe('suspension', function () {
         expect($this->citizen->fresh()->isSuspended())->toBeFalse();
     });
 
-    test('jamais un compte autorité ici', function () {
-        suspend(User::factory()->authority()->create())->assertSessionHasErrors('status');
+    test('un compte autorité se suspend aussi (compte compromis : rien n\'est supprimé)', function () {
+        $authority = User::factory()->authority()->create();
+
+        suspend($authority)->assertSessionHasNoErrors();
+        expect($authority->fresh()->isSuspended())->toBeTrue();
     });
 
     test('réactiver : de nouveau rapprochée, le citoyen est prévenu', function () {

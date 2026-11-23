@@ -21,9 +21,12 @@ test('les pages sont ouvertes à tous et marquées actives dans la navbar', func
 test('la navbar et le pied de page montrent toutes les pages publiques', function () {
     $html = $this->get('/')->getContent();
 
-    foreach (['verify', 'faq', 'about', 'contact'] as $key) {
+    foreach (['faq', 'about', 'contact'] as $key) {
         expect($html)->toContain('data-nav="'.$key.'"');
     }
+    // Vérifier : depuis le moteur de recherche de l'accueil et le pied de page, pas dans la barre du haut
+    expect($html)->not->toContain('data-nav="verify"')
+        ->and($html)->toContain('href="'.route('verify').'"');
 });
 
 test('la FAQ publique et « Aide et support » affichent la même liste', function () {

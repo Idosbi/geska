@@ -47,7 +47,7 @@ describe('laisser un message', function () {
         expect(ContactMessage::count())->toBe(0);
     });
 
-    test('un visiteur écrit au déclarant : message enregistré et relayé avec Reply-To', function () {
+    test('un visiteur écrit au déclarant : message enregistré, relayé sans son adresse email', function () {
         checkObjectNumber();
 
         $this->post(route('declarations.contact', $this->declaration), [
@@ -62,7 +62,8 @@ describe('laisser un message', function () {
         Notification::assertSentTo($this->owner, ContactMessageReceived::class, function ($notification, $channels) {
             $mail = $notification->toMail($this->owner);
 
-            return in_array('mail', $channels, true) && $mail->replyTo === [['awa@example.com', 'Awa']];
+            return in_array('mail', $channels, true) && $mail->replyTo === []
+                && ! str_contains(implode(' ', $mail->introLines), 'awa@example.com');
         });
     });
 
@@ -122,8 +123,7 @@ describe('laisser un message', function () {
         ]);
 
         $this->actingAs($this->owner)->get('/citoyen/boite-de-reception')
-            ->assertSee('Awa')
-            ->assertSee('Samsung trouvé')
-            ->assertSee('mailto:awa@example.com', false);
+            ->assertSee('Awa — Samsung trouvé')
+            ->assertDontSee('awa@example.com');
     });
 });

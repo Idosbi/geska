@@ -36,7 +36,8 @@ test("menu et compteurs de l'admin", function () {
     $html = $this->actingAs($this->admin)->get('/admin')->getContent();
 
     preg_match_all('/data-menu="([a-z]+)"/', $html, $keys);
-    expect($keys[1])->toBe(['overview', 'declarations', 'restitutions', 'deletions', 'testimonials', 'messages', 'users', 'authorities', 'account'])
+    // Menu complété par les contrôles de l'équipe (section 14) : doublons, corbeille, signalements, administrateurs, journal, réglages
+    expect($keys[1])->toBe(['overview', 'declarations', 'restitutions', 'duplicates', 'trash', 'deletions', 'reports', 'testimonials', 'messages', 'users', 'authorities', 'administrators', 'log', 'settings', 'account'])
         ->and($html)->toContain('data-count="deletions">2<')
         ->and($html)->toContain('data-count="messages">1<')
         ->and($html)->toContain('data-count="authorities">1<');

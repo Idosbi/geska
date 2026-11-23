@@ -73,8 +73,12 @@ test('une perte est liée à la fiche C\'est à moi dont elle provient', functio
 
     expect($mine->lossDeclarations()->first()->is($loss))->toBeTrue();
 
-    // Fiche supprimée : la perte reste, le lien est simplement retiré
+    // Fiche mise à la corbeille (équipe GesKa) : le lien est gardé, la restauration la retrouve intacte
     $mine->delete();
+    expect($loss->fresh()->mine_declaration_id)->toBe($mine->id);
+
+    // Fiche effacée pour de bon : la perte reste, le lien est simplement retiré
+    $mine->forceDelete();
     expect($loss->fresh()->mine_declaration_id)->toBeNull();
 });
 

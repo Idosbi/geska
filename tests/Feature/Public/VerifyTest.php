@@ -13,12 +13,12 @@ function verifyUrl(string $identifier, string $category = 'phone'): string
     return route('verify', ['category' => $category, 'identifier' => $identifier]);
 }
 
-test('la page Vérifier est ouverte à tous et marquée active dans la navbar', function () {
-    $response = $this->get('/verifier')->assertOk()
+test('la page Vérifier est ouverte à tous ; on y accède par le pied de page, pas par la barre du haut', function () {
+    $this->get('/verifier')->assertOk()
         ->assertSee('Vérifier un numéro')
-        ->assertDontSee('data-verification', false);
-
-    expect($response->getContent())->toMatch('/data-nav="verify"\s+aria-current="page"/');
+        ->assertDontSee('data-verification', false)
+        ->assertDontSee('data-nav="verify"', false)
+        ->assertSee('href="'.route('verify').'"', false);
 });
 
 test('objet déclaré perdu : non recommandé, sans rien révéler du déclarant', function () {

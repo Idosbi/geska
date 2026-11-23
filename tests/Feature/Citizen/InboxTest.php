@@ -42,7 +42,7 @@ test('toutes les notifications et tous les messages, du plus récent au plus anc
     receiveMessage($this->declaration, ['sender_name' => 'Moussa Traoré', 'message' => "C'est peut-être le mien"]);
 
     $response = $this->actingAs($this->citizen)->get('/citoyen/boite-de-reception')
-        ->assertSee('Message de Moussa Traoré')
+        ->assertSee('Moussa Traoré — Samsung trouvé')
         ->assertSee('Ancien objet');   // plus de limite à 10 comme dans la cloche
 
     expect(substr_count($response->getContent(), 'data-notification='))->toBe(13)
@@ -57,7 +57,7 @@ test('onglets Notifications et Messages', function () {
     $this->actingAs($this->citizen)->get('/citoyen/boite-de-reception?onglet=notifications')
         ->assertSee('data-notification=', false)->assertDontSee('data-message=', false);
     $this->actingAs($this->citizen)->get('/citoyen/boite-de-reception?onglet=messages')
-        ->assertSee('Message de Moussa Traoré')->assertDontSee('data-notification=', false);
+        ->assertSee('Moussa Traoré — Samsung trouvé')->assertDontSee('data-notification=', false);
 });
 
 test('un message reçu n\'apparaît qu\'une fois (pas de doublon avec sa notification)', function () {
@@ -70,12 +70,15 @@ test('un message reçu n\'apparaît qu\'une fois (pas de doublon avec sa notific
 });
 
 test('le message se lit dans la boîte, avec de quoi répondre ; jamais ceux des autres', function () {
-    receiveMessage($this->declaration, ['sender_name' => 'Moussa Traoré', 'sender_email' => 'moussa@example.com']);
+    $message = receiveMessage($this->declaration, ['sender_name' => 'Moussa Traoré', 'sender_email' => 'moussa@example.com']);
     ContactMessage::factory()->create(['sender_name' => 'Message pour un autre']);
 
-    $this->actingAs($this->citizen)->get('/citoyen/boite-de-reception')
-        ->assertSee('À propos de « Samsung trouvé »')
-        ->assertSee('mailto:moussa@example.com', false)
+    // La conversation s'ouvre à côté de la liste ; on répond sur GesKa, sans voir l'email de l'autre (section 9)
+    $this->actingAs($this->citizen)->get('/citoyen/boite-de-reception?ouvrir=m-'.$message->id)
+        ->assertSee('Conversation avec Moussa Traoré')
+        ->assertSee('« Samsung trouvé »', false)
+        ->assertSee('data-reply-form', false)
+        ->assertDontSee('moussa@example.com')
         ->assertDontSee('Message pour un autre');
 });
 
@@ -101,13 +104,16 @@ test('lire un message marque aussi sa notification « Nouveau message »', funct
         ->and($this->citizen->unreadNotifications()->count())->toBe(0);
 });
 
-test('cliquer une notification la marque lue et ouvre l\'objet', function () {
+test('cliquer une notification l\'ouvre dans la boîte, la marque lue, avec « Voir l\'objet »', function () {
     $this->citizen->notify(new RestitutionCompleted('Téléphone rendu', route('citizen.declarations.show', $this->declaration, absolute: false)));
     $notification = $this->citizen->notifications()->sole();
+    $opened = route('citizen.inbox', ['ouvrir' => 'n-'.$notification->id]);
 
-    $this->actingAs($this->citizen)->get('/citoyen/boite-de-reception')->assertSee(route('notifications.open', $notification->id), false);
-    $this->actingAs($this->citizen)->post(route('notifications.open', $notification->id))
-        ->assertRedirect(route('citizen.declarations.show', $this->declaration, absolute: false));
+    // La cloche ouvre la notification dans la boîte de réception, plus directement l'objet (section 10)
+    $this->actingAs($this->citizen)->post(route('notifications.open', $notification->id))->assertRedirect($opened);
+    $this->actingAs($this->citizen)->get($opened)
+        ->assertSee("Voir l'objet")
+        ->assertSee(route('citizen.declarations.show', $this->declaration, absolute: false), false);
 
     expect($notification->fresh()->read_at)->not->toBeNull();
 });
@@ -141,5 +147,5 @@ test("l'autorité a la même boîte de réception", function () {
     $seized = Declaration::factory()->found()->for($authority)->create(['is_official' => true]);
     receiveMessage($seized, ['sender_name' => 'Awa']);
 
-    $this->actingAs($authority)->get('/autorite/boite-de-reception')->assertOk()->assertSee('Message de Awa');
+    $this->actingAs($authority)->get('/autorite/boite-de-reception')->assertOk()->assertSee('Awa — '.$seized->title);
 });

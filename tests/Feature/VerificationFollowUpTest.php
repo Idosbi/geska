@@ -108,7 +108,8 @@ describe('le déclarant est prévenu', function () {
         Notification::assertSentTo($this->owner, ObjectConsulted::class, function (ObjectConsulted $n) {
             $data = $n->toArray($this->owner);
 
-            return $data['title'] === 'Votre objet a été vérifié'
+            return $data['title'] === "Alerte : votre objet perdu vient d'être vérifié"
+                && $data['urgent'] === true
                 && str_contains($data['message'], 'par un utilisateur de GesKa')
                 && $data['link'] === route('citizen.declarations.show', $this->loss, absolute: false);
         });
