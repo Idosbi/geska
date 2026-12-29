@@ -28,6 +28,7 @@ use App\Http\Controllers\Space\DeclarationController;
 use App\Http\Controllers\Space\DeclareController;
 use App\Http\Controllers\Space\InboxController;
 use App\Http\Controllers\Space\OverviewController;
+use App\Http\Controllers\Space\OwnershipTransferController;
 use App\Http\Controllers\Space\RestitutionController;
 use App\Http\Controllers\Space\SupportController;
 use Illuminate\Http\Request;
@@ -122,6 +123,14 @@ Route::middleware(['auth', 'role:citizen'])->prefix('citoyen')->name('citizen.')
     Route::get('c-est-a-moi', [DeclarationController::class, 'index'])->defaults('list', 'mine')->name('mine');
     Route::post('declarations/{declaration}/perdu', [RestitutionController::class, 'loseAgain'])->name('declarations.lose-again');
     Route::get('declarer/fiche-a-moi', [DeclareController::class, 'lookupMine'])->name('declare.lookup-mine');
+
+    // Cession d'un objet C'est à moi à un autre compte, qui accepte (section 5 bis).
+    // 10 propositions par 10 minutes : on ne doit pas pouvoir sonder les comptes existants
+    Route::post('declarations/{declaration}/ceder', [OwnershipTransferController::class, 'store'])->middleware('throttle:10,10,transfer')->name('transfers.store');
+    Route::get('cessions/{transfer}', [OwnershipTransferController::class, 'show'])->name('transfers.show');
+    Route::post('cessions/{transfer}/accepter', [OwnershipTransferController::class, 'accept'])->name('transfers.accept');
+    Route::post('cessions/{transfer}/refuser', [OwnershipTransferController::class, 'decline'])->name('transfers.decline');
+    Route::post('cessions/{transfer}/annuler', [OwnershipTransferController::class, 'cancel'])->name('transfers.cancel');
 
     // Présentation de bienvenue du nouvel inscrit : terminée ou passée, elle ne revient plus
     Route::post('presentation/vue', OnboardingController::class)->name('onboarding.done');

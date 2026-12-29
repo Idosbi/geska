@@ -194,7 +194,7 @@ class StoreDeclarationRequest extends FormRequest
             $type === DeclarationType::Mine && Declaration::lossOfAnother($category, $identifier, $user) !== null
                 => "Ce numéro est déclaré perdu ou volé par un autre utilisateur : vous ne pouvez pas l'enregistrer comme le vôtre. Si vous l'avez en main, prévenez son propriétaire depuis « Vérifier un objet ».",
             $type === DeclarationType::Mine && Declaration::registeredByAnother($category, $identifier, $user)
-                => "Ce numéro est déjà enregistré comme la propriété d'un autre utilisateur. Vérifiez votre numéro ; s'il est exact, adressez-vous à la police ou à la gendarmerie avec votre preuve d'achat.",
+                => "Ce numéro est déjà enregistré comme la propriété d'un autre utilisateur. Vérifiez votre numéro. Si vous avez acheté cet appareil, demandez au vendeur de vous le céder depuis GesKa (« J'ai cédé cet objet » sur sa fiche) ; sinon, adressez-vous à la police ou à la gendarmerie avec votre preuve d'achat.",
             $type === DeclarationType::Lost && ! $user->isAuthority() && Declaration::registeredByAnother($category, $identifier, $user)
                 => "Ce numéro est déjà enregistré comme la propriété d'un autre utilisateur. Vérifiez votre numéro ou écrivez-lui ; si cet appareil est bien le vôtre, adressez-vous à la police ou à la gendarmerie avec votre preuve d'achat.",
             default => null,

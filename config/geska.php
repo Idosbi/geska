@@ -30,6 +30,9 @@ return [
     // rappel de confirmer qu'il a récupéré son objet. Au-delà, c'est l'admin qui intervient.
     'restitution_reminder_days' => [3, 7],
 
+    // Cession d'un objet C'est à moi : jours laissés au nouveau détenteur pour accepter
+    'transfer_days' => 7,
+
     // Déclaration supprimée par l'équipe : restaurable depuis la corbeille pendant
     // ce nombre de jours, puis effacée pour de bon
     'trash_days' => 30,

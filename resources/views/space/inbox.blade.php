@@ -216,6 +216,7 @@
                                             {{ match (true) {
                                                 str_contains($link, '/objets/') => "Voir l'objet",
                                                 str_contains($link, 'boite-de-reception') => 'Voir le message',
+                                                str_contains($link, '/cessions/') => 'Voir la cession',
                                                 default => 'Ouvrir',
                                             } }}
                                             <x-lucide name="arrow-right" class="w-4 h-4" />

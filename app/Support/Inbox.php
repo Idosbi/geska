@@ -150,6 +150,7 @@ final class Inbox
             'AccountDeletionRefused' => 'user-x',
             'DeclarationModerated' => 'shield-alert',
             'RestitutionModerated' => 'gavel',
+            'OwnershipTransferOffered', 'OwnershipTransferAnswered' => 'arrow-right-left',
             default => 'bell',
         };
     }

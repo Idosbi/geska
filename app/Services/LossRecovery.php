@@ -133,7 +133,8 @@ final class LossRecovery
         }
 
         $loss = DB::transaction(function () use ($user, $record, $place) {
-            $lastLoss = $record->lossDeclarations()->latest('id')->first();
+            // Seulement ses propres pertes : après une cession, celles de l'ancien propriétaire restent les siennes
+            $lastLoss = $record->lossDeclarations()->where('user_id', $user->id)->latest('id')->first();
 
             if ($lastLoss && $lastLoss->status === DeclarationStatus::Found) {
                 // Marquée retrouvée par erreur (ou reperdue) : on rouvre la même perte

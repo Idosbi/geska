@@ -19,6 +19,7 @@ enum DeclarationEventType: string
     case RestitutionCancelled = 'restitution_cancelled'; // restitution bloquée annulée par l'équipe
     case RestitutionClosedByAdmin = 'restitution_closed_by_admin'; // restitution bloquée clôturée par l'équipe
     case Verified = 'verified';                          // numéro vérifié par quelqu'un d'autre (section 8)
+    case OwnershipTransferred = 'ownership_transferred'; // fiche C'est à moi cédée à un autre compte (section 5 bis)
 
     public function icon(): string
     {
@@ -35,6 +36,7 @@ enum DeclarationEventType: string
             self::RestitutionCancelled => 'circle-x',
             self::RestitutionClosedByAdmin => 'gavel',
             self::Verified => 'eye',
+            self::OwnershipTransferred => 'arrow-right-left',
         };
     }
 }

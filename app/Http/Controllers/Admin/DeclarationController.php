@@ -68,6 +68,8 @@ class DeclarationController extends Controller
         return view('admin.declarations.show', [
             'declaration' => $declaration,
             'history' => $declaration->objectHistory()->load('actor'),
+            // Fiche C'est à moi : cessions proposées ou faites, la plus ancienne d'abord (section 5 bis)
+            'transfers' => $declaration->transfers()->oldest('id')->get(),
             'activeLoss' => $declaration->type === DeclarationType::Mine
                 ? $declaration->lossDeclarations()->latest('id')->first()
                 : null,

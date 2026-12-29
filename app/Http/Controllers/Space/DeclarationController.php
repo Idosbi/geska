@@ -6,6 +6,8 @@ use App\Enums\DeclarationStatus;
 use App\Enums\DeclarationType;
 use App\Http\Controllers\Controller;
 use App\Models\Declaration;
+use App\Models\OwnershipTransfer;
+use App\Enums\TransferStatus;
 use App\Models\User;
 use App\Services\MatchFinder;
 use App\Services\ObjectConsultation;
@@ -95,10 +97,14 @@ class DeclarationController extends Controller
             ->ofType($config['type'])
             ->with(['restitutionAsLost.foundDeclaration.user', 'restitutionAsFound.lostDeclaration.user', 'mineDeclaration']);
 
-        // Pertes closes qui ne sont pas revenues dans C'est à moi (pièce d'identité,
-        // objet restitué sans photo ou sans numéro) : bloc "Pertes clôturées" à part
+        // Pertes closes qui ne sont pas (ou plus) dans C'est à moi (pièce d'identité, objet
+        // restitué sans photo ou sans numéro, objet cédé depuis) : bloc "Pertes clôturées" à part
+        $user = $request->user();
         $closed = $list === 'lost'
-            ? (clone $query)->whereIn('status', [DeclarationStatus::Found, DeclarationStatus::Returned])->whereNull('mine_declaration_id')->latest()->get()
+            ? (clone $query)->whereIn('status', [DeclarationStatus::Found, DeclarationStatus::Returned])
+                ->where(fn (Builder $q) => $q->whereNull('mine_declaration_id')
+                    ->orWhereHas('mineDeclaration', fn (Builder $r) => $r->where('user_id', '!=', $user->id)))
+                ->latest()->get()
             : collect();
 
         match ($list) {
@@ -130,6 +136,13 @@ class DeclarationController extends Controller
             'asTable' => $isAuthority,
             'texts' => $config,
             'declarations' => $declarations,
+            // C'est à moi : cessions reçues à accepter, et objets cédés (section 5 bis)
+            'incomingTransfers' => $list === 'mine'
+                ? OwnershipTransfer::open()->where('to_user_id', $user->id)->with('declaration')->latest()->get()
+                : collect(),
+            'givenTransfers' => $list === 'mine'
+                ? OwnershipTransfer::where('from_user_id', $user->id)->where('status', TransferStatus::Accepted)->with('declaration')->latest('responded_at')->get()
+                : collect(),
         ]);
     }
 
@@ -158,9 +171,12 @@ class DeclarationController extends Controller
             'activeLoss' => $isRecord && $declaration->status === DeclarationStatus::Lost
                 ? $declaration->lossDeclarations()->activeLoss()->latest('id')->first()
                 : null,
+            // Après une cession, les pertes de l'ancien propriétaire restent dans l'historique, jamais dans ce formulaire
             'lastLoss' => $isRecord && $declaration->status === DeclarationStatus::Owned
-                ? $declaration->lossDeclarations()->latest('id')->first()
+                ? $declaration->lossDeclarations()->where('user_id', $declaration->user_id)->latest('id')->first()
                 : null,
+            // Cession proposée par le propriétaire, en attente de réponse (section 5 bis)
+            'openTransfer' => $isRecord ? $declaration->openTransfer() : null,
             // Objet trouvé : la suppression demande une raison
             'deletionReasons' => self::foundDeletionReasons(auth()->user()),
         ]);

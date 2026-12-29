@@ -13,6 +13,16 @@
         </a>
     </div>
 
+    {{-- C'est à moi : objets qu'on me cède, à accepter (section 5 bis) --}}
+    @foreach ($incomingTransfers as $transfer)
+        <a href="{{ route('citizen.transfers.show', $transfer) }}" data-incoming-transfer="{{ $transfer->id }}"
+           class="mb-4 flex items-center gap-3 p-4 rounded-xl bg-indigo-50 border border-indigo-100 text-sm text-indigo-900 hover:bg-indigo-100">
+            <x-lucide name="arrow-right-left" class="w-5 h-5 flex-shrink-0 text-indigo-600" />
+            <span class="flex-1"><strong>{{ $transfer->from_name }}</strong> vous cède « {{ $transfer->declaration->title }} » : vérifiez le numéro, puis acceptez ou refusez.</span>
+            <x-lucide name="chevron-right" class="w-4 h-4 flex-shrink-0" />
+        </a>
+    @endforeach
+
     @if ($asTable)
         {{-- Autorité : tableau filtrable, 25 lignes par page --}}
         <x-browse-filters :action="space_route($list)" :filters="$filters" identifiers :types="false" sortable class="mb-6" />
@@ -61,8 +71,8 @@
                 @foreach ($closed as $declaration)
                     <div class="flex flex-col gap-2">
                         <x-declaration-card :declaration="$declaration" />
-                        {{-- Téléphone / ordinateur d'un citoyen : peut encore rejoindre C'est à moi --}}
-                        @if (auth()->user()->isCitizen() && $declaration->category !== Category::IdDocument)
+                        {{-- Téléphone / ordinateur d'un citoyen : peut encore rejoindre C'est à moi (pas un objet cédé depuis) --}}
+                        @if (auth()->user()->isCitizen() && $declaration->category !== Category::IdDocument && ! $declaration->mine_declaration_id)
                             <a href="{{ route('citizen.declare', ['type' => 'mine', 'from_lost' => $declaration->id]) }}" data-register-mine
                                class="text-center py-2.5 rounded-xl border border-brand-200 bg-brand-50 text-brand-700 text-sm font-semibold hover:bg-brand-100">
                                 Enregistrer dans C'est à moi
@@ -72,6 +82,26 @@
                 @endforeach
             </div>
             @endif
+        </details>
+    @endif
+
+    {{-- C'est à moi : objets que j'ai cédés, en lecture seule ; jamais le nom de l'acquéreur (section 5 bis) --}}
+    @if ($givenTransfers->isNotEmpty())
+        <details class="group mt-10" data-given="{{ $givenTransfers->count() }}">
+            <summary class="cursor-pointer list-none inline-flex items-center gap-2 text-sm font-semibold text-gray-600 hover:text-gray-800">
+                <x-lucide name="chevron-right" class="w-4 h-4 transition-transform group-open:rotate-90" />
+                Objets cédés ({{ $givenTransfers->count() }})
+            </summary>
+            <p class="text-sm text-gray-500 mt-2 mb-4">Objets que vous avez vendus ou donnés : ils sont au nom de leur nouveau détenteur. Gardez cette trace en cas de litige.</p>
+            <ul class="bg-white rounded-2xl shadow-lg divide-y divide-gray-100">
+                @foreach ($givenTransfers as $transfer)
+                    <li class="px-5 py-4 flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-4 text-sm" data-given-transfer="{{ $transfer->id }}">
+                        <span class="font-semibold text-gray-800 flex-1">{{ $transfer->declaration->title }}</span>
+                        <span class="text-gray-500">{{ $transfer->declaration->identifierLabel() }} <span class="font-mono font-bold text-gray-700">{{ $transfer->declaration->identifier }}</span></span>
+                        <span class="text-gray-400">Cédé le {{ $transfer->responded_at->isoFormat('D MMMM YYYY') }}</span>
+                    </li>
+                @endforeach
+            </ul>
         </details>
     @endif
 </x-space-layout>

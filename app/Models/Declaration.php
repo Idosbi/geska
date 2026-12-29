@@ -95,7 +95,9 @@ class Declaration extends Model
         // aucune déclaration ne l'utilise, corbeille comprise (une perte déclarée
         // depuis "C'est à moi" reprend la photo de la fiche)
         static::forceDeleted(function (Declaration $declaration) {
-            if ($declaration->photo_path && ! static::withTrashed()->where('photo_path', $declaration->photo_path)->exists()) {
+            // (ni gardée comme preuve d'un ancien propriétaire après une cession)
+            if ($declaration->photo_path && ! static::withTrashed()->where('photo_path', $declaration->photo_path)->exists()
+                && ! OwnershipTransfer::where('previous_photo_path', $declaration->photo_path)->exists()) {
                 Storage::disk('public')->delete($declaration->photo_path);
             }
         });
@@ -283,6 +285,18 @@ class Declaration extends Model
     public function mineDeclaration(): BelongsTo
     {
         return $this->belongsTo(self::class, 'mine_declaration_id');
+    }
+
+    /** Cessions de cette fiche "C'est à moi", proposées ou faites @return HasMany<OwnershipTransfer, $this> */
+    public function transfers(): HasMany
+    {
+        return $this->hasMany(OwnershipTransfer::class);
+    }
+
+    /** Cession proposée par son propriétaire, en attente de réponse */
+    public function openTransfer(): ?OwnershipTransfer
+    {
+        return $this->transfers()->open()->latest('id')->first();
     }
 
     /** Pertes déclarées depuis cette fiche "C'est à moi" @return HasMany<Declaration, $this> */

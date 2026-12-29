@@ -82,6 +82,31 @@
             <div class="space-y-6">
                 <x-declarant-contact :declaration="$d" class="bg-white shadow-lg rounded-2xl p-5" />
 
+                {{-- Fiche C'est à moi : historique de possession, noms compris (section 5 bis) --}}
+                @if ($transfers->isNotEmpty())
+                    <section class="bg-white rounded-2xl shadow-lg p-5 text-sm" data-ownership-chain>
+                        <p class="font-semibold text-gray-800 flex items-center gap-2 mb-3"><x-lucide name="arrow-right-left" class="w-4 h-4 text-indigo-600" /> Historique de possession</p>
+                        <ol class="space-y-3">
+                            @foreach ($transfers as $transfer)
+                                <li class="border-l-2 border-indigo-100 pl-3">
+                                    <p class="text-gray-800">{{ $transfer->from_name }} → {{ $transfer->to_name }}</p>
+                                    <p class="text-xs text-gray-500">
+                                        {{ $transfer->isExpired() ? 'Expirée' : $transfer->status->label() }}
+                                        · proposée le {{ $transfer->created_at->isoFormat('D MMM YYYY') }}
+                                        @if ($transfer->responded_at) · réponse le {{ $transfer->responded_at->isoFormat('D MMM YYYY') }} @endif
+                                    </p>
+                                    @if ($transfer->previous_photo_path)
+                                        <a href="{{ Storage::disk('public')->url($transfer->previous_photo_path) }}" target="_blank" class="text-xs text-brand-600 hover:underline">Preuve de l'ancien propriétaire</a>
+                                    @endif
+                                    @if ($transfer->previous_description)
+                                        <p class="text-xs text-gray-500 mt-1">Ancienne description : {{ $transfer->previous_description }}</p>
+                                    @endif
+                                </li>
+                            @endforeach
+                        </ol>
+                    </section>
+                @endif
+
                 @if ($d->mineDeclaration)
                     <a href="{{ route('admin.declarations.show', $d->mineDeclaration) }}" class="flex items-center gap-2 px-4 py-3 rounded-xl bg-blue-50 border border-blue-100 text-blue-700 text-sm font-medium hover:bg-blue-100">
                         <x-lucide name="badge-check" class="w-4 h-4" /> Fiche C'est à moi liée

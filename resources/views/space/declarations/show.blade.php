@@ -23,6 +23,10 @@
     $canConfirm = $inRestitution && $d->type === DeclarationType::Lost;
     $canMarkFound = $d->type === DeclarationType::Lost && $d->status === DeclarationStatus::Searching;
     $canLoseAgain = $d->type === DeclarationType::Mine && $d->status === DeclarationStatus::Owned;
+    // Cession (section 5 bis) : objet en main, une seule cession en attente à la fois
+    $canTransfer = $canLoseAgain && $viewer->isCitizen() && ! $openTransfer;
+    // Perte d'un objet cédé depuis : la fiche est à son nouveau propriétaire, on n'y mène plus
+    $ownRecord = $d->type === DeclarationType::Lost && $d->mineDeclaration?->user_id === $viewer->id ? $d->mineDeclaration : null;
     $canDelete = $viewer->can('delete', $d);
     // Perte close (retrouvée ou restituée) d'un téléphone / ordinateur, pas encore dans C'est à moi
     $canRegisterMine = $viewer->isCitizen() && $d->type === DeclarationType::Lost && ! $d->mine_declaration_id
@@ -49,12 +53,14 @@
     // Objet trouvé : la suppression passe par une fenêtre qui demande la raison
     $asksDeletionReason = $canDelete && $d->type === DeclarationType::Found;
     $reopenDelete = $asksDeletionReason && $deleteErrors->any();
+    $transferErrors = $errors->getBag('transfer');
+    $reopenTransfer = $canTransfer && $transferErrors->any();
 
     $inputClass = 'block mt-1 w-full border-gray-300 rounded-xl shadow-sm focus:border-brand-500 focus:ring-brand-500 text-sm';
 @endphp
 
 <x-space-layout :title="$d->title" :active="$list">
-    <div x-data="{ recoverOpen: false, confirmOpen: false, foundOpen: @js($reopenFound), lostOpen: @js($reopenLost), deleteOpen: @js($reopenDelete) }" class="max-w-6xl" data-details="{{ $d->id }}">
+    <div x-data="{ recoverOpen: false, confirmOpen: false, foundOpen: @js($reopenFound), lostOpen: @js($reopenLost), deleteOpen: @js($reopenDelete), transferOpen: @js($reopenTransfer) }" class="max-w-6xl" data-details="{{ $d->id }}">
         <a href="{{ space_route($list) }}" class="inline-flex items-center gap-1 text-sm text-gray-500 hover:text-gray-700 mb-6">
             <x-lucide name="chevron-left" class="w-4 h-4" /> {{ $listTitle }}
         </a>
@@ -167,6 +173,22 @@
                         @endif
 
                         {{-- Actions permises : en bas des détails, donc avant l'historique sur mobile --}}
+                        {{-- Cession proposée, en attente de l'acquéreur : on peut encore l'annuler --}}
+                        @if ($openTransfer)
+                            <div class="mt-6 rounded-xl bg-indigo-50 border border-indigo-100 p-4 text-sm text-indigo-900 flex flex-col sm:flex-row sm:items-center gap-3" data-open-transfer>
+                                <x-lucide name="arrow-right-left" class="w-5 h-5 flex-shrink-0 text-indigo-600" />
+                                <p class="flex-1">
+                                    Cession proposée à <strong>{{ $openTransfer->recipientShortName() }}</strong> le {{ $openTransfer->created_at->isoFormat('D MMMM') }}.
+                                    L'objet passera à son nom dès qu'il aura accepté (au plus tard le {{ $openTransfer->expiresAt()->isoFormat('D MMMM YYYY') }}).
+                                </p>
+                                <form method="POST" action="{{ route('citizen.transfers.cancel', $openTransfer) }}"
+                                      @submit.prevent="$store.confirm.submit($el, { title: 'Annuler la cession ?', message: 'L\'objet reste à vous.', subject: @js($d->confirmSubject()), confirmLabel: 'Annuler la cession' })">
+                                    @csrf
+                                    <button type="submit" class="px-4 py-2 rounded-xl border border-indigo-200 bg-white text-indigo-700 text-sm font-semibold hover:bg-indigo-100">Annuler la cession</button>
+                                </form>
+                            </div>
+                        @endif
+
                         @if ($canConfirm || $canMarkFound || $canLoseAgain || $canDelete || $canRegisterMine)
                             <div class="mt-6 pt-5 border-t border-gray-100 flex flex-col sm:flex-row sm:flex-wrap gap-3" data-actions>
                                 @if ($canConfirm)
@@ -211,6 +233,14 @@
                                     </a>
                                 @endif
 
+                                {{-- Fiche C'est à moi active : céder l'objet à un acquéreur (section 5 bis) --}}
+                                @if ($canTransfer)
+                                    <button type="button" @click="transferOpen = true" data-transfer
+                                            class="w-full sm:w-auto px-4 py-2.5 rounded-xl border border-indigo-200 text-indigo-700 text-sm font-semibold inline-flex items-center justify-center gap-1.5 hover:bg-indigo-50">
+                                        <x-lucide name="arrow-right-left" class="w-4 h-4" /> J'ai cédé cet objet
+                                    </button>
+                                @endif
+
                                 {{-- Fiche C'est à moi active : déclarer l'objet perdu --}}
                                 @if ($canLoseAgain)
                                     <button type="button" @click="lostOpen = true" class="w-full sm:w-auto px-4 py-2.5 rounded-xl border border-red-200 text-red-600 text-sm font-semibold inline-flex items-center justify-center gap-1.5 hover:bg-red-50">
@@ -246,7 +276,7 @@
 
                 {{-- Liens fiche ↔ perte et restitution en cours : à droite sur ordinateur,
                      juste sous les détails sur mobile (avant correspondances et historique) --}}
-                @if ($activeLoss || ($d->type === DeclarationType::Lost && $d->mineDeclaration) || $inRestitution)
+                @if ($activeLoss || $ownRecord || $inRestitution)
                     <div class="space-y-6 lg:col-start-3 lg:row-start-1 lg:row-span-3">
                     {{-- Liens entre la fiche C'est à moi et sa perte --}}
                     @if ($activeLoss)
@@ -255,8 +285,8 @@
                             <x-lucide name="search-x" class="w-4 h-4 flex-shrink-0" /> Objet perdu — voir la déclaration de perte
                         </a>
                     @endif
-                    @if ($d->type === DeclarationType::Lost && $d->mineDeclaration)
-                        <a href="{{ space_route('declarations.show', $d->mineDeclaration) }}"
+                    @if ($ownRecord)
+                        <a href="{{ space_route('declarations.show', $ownRecord) }}"
                            class="flex items-center gap-2 px-4 py-3 rounded-xl bg-blue-50 border border-blue-100 text-blue-700 text-sm font-medium hover:bg-blue-100">
                             <x-lucide name="badge-check" class="w-4 h-4 flex-shrink-0" /> Voir la fiche C'est à moi
                         </a>
@@ -597,6 +627,46 @@
                     <div class="px-6 pb-6 flex gap-3">
                         <button type="button" @click="lostOpen = false" class="flex-1 py-2.5 rounded-xl border border-gray-200 text-gray-600 font-medium hover:bg-gray-50">Annuler</button>
                         <button type="submit" class="flex-1 py-2.5 rounded-xl bg-red-600 text-white font-semibold hover:bg-red-700">Déclarer perdu</button>
+                    </div>
+                </form>
+            </div>
+        @endif
+
+        {{-- Fenêtre « J'ai cédé cet objet » : compte GesKa du nouveau détenteur, qui devra accepter --}}
+        @if ($canTransfer)
+            <div x-show="transferOpen" x-transition.opacity style="display: none" @keydown.escape.window="transferOpen = false"
+                 class="fixed inset-0 z-[80] flex items-center justify-center p-4 bg-gray-900/60" @click.self="transferOpen = false" role="dialog" aria-modal="true">
+                <form method="POST" action="{{ route('citizen.transfers.store', $d) }}" data-transfer-form
+                      class="bg-white rounded-2xl shadow-2xl max-w-md w-full max-h-[90vh] overflow-y-auto"
+                      @submit.prevent="$el.reportValidity() && $store.confirm.submit($el, {
+                          title: 'Céder cet objet ?',
+                          message: 'Il passera au nom du nouveau détenteur dès qu\'il aura accepté, avec son historique. Vous ne pourrez plus le déclarer perdu.',
+                          subject: @js($d->confirmSubject()),
+                          confirmLabel: 'Proposer la cession',
+                      })">
+                    @csrf
+                    <div class="p-6 border-b border-gray-100 flex items-center justify-between gap-4">
+                        <h3 class="text-lg font-bold text-gray-800">J'ai cédé cet objet</h3>
+                        <button type="button" @click="transferOpen = false" class="p-2 rounded-lg text-gray-400 hover:bg-gray-100" aria-label="Fermer">
+                            <x-lucide name="x" class="w-5 h-5" />
+                        </button>
+                    </div>
+                    <div class="p-6 space-y-4">
+                        <p class="text-sm text-gray-500">Vous l'avez vendu ou donné ? Indiquez le compte GesKa de la personne qui l'a reçu : elle devra accepter la cession, et l'objet passera alors à son nom.</p>
+                        <div>
+                            <x-input-label for="recipient" value="Email ou téléphone de son compte GesKa *" />
+                            <input id="recipient" type="text" name="recipient" value="{{ old('recipient') }}" required maxlength="190" autocomplete="off"
+                                   class="{{ $inputClass }}" placeholder="Ex : awa@example.com ou 70 11 22 33">
+                            <x-input-error :messages="$transferErrors->get('recipient')" class="mt-2" />
+                        </div>
+                        <p class="text-xs text-gray-500 bg-gray-50 rounded-xl p-3 flex items-start gap-2">
+                            <x-lucide name="shield-check" class="w-4 h-4 flex-shrink-0 text-gray-400" />
+                            <span>Le nouveau détenteur verra l'historique de l'objet, mais jamais votre nom ni votre preuve de possession.</span>
+                        </p>
+                    </div>
+                    <div class="px-6 pb-6 flex gap-3">
+                        <button type="button" @click="transferOpen = false" class="flex-1 py-2.5 rounded-xl border border-gray-200 text-gray-600 font-medium hover:bg-gray-50">Annuler</button>
+                        <button type="submit" class="flex-1 py-2.5 rounded-xl bg-gradient-to-br from-brand-500 to-brand-600 text-white font-semibold">Proposer la cession</button>
                     </div>
                 </form>
             </div>
