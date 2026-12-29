@@ -24,4 +24,17 @@
         <p class="text-xs text-gray-400">Déclaré le {{ $d->created_at->isoFormat('D MMMM YYYY') }}</p>
     </div>
     <x-declarant-contact :declaration="$d" class="bg-white/70" />
+
+    {{-- Fiche C'est à moi cédée : la chaîne des propriétaires, pour une enquête (section 5 bis) --}}
+    @php $previousOwners = $d->type === \App\Enums\DeclarationType::Mine
+        ? $d->transfers()->where('status', \App\Enums\TransferStatus::Accepted)->oldest('id')->get()
+        : collect(); @endphp
+    @if ($previousOwners->isNotEmpty())
+        <div class="sm:col-span-2 rounded-xl bg-white/70 border border-gray-100 p-3 text-sm" data-previous-owners>
+            <p class="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-1">Propriétaires précédents</p>
+            @foreach ($previousOwners as $transfer)
+                <p class="text-gray-700">{{ $transfer->from_name }} — cédé à {{ $transfer->to_name }} le {{ $transfer->responded_at->isoFormat('D MMMM YYYY') }}</p>
+            @endforeach
+        </div>
+    @endif
 </div>

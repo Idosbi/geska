@@ -68,10 +68,17 @@ class DeclarationEvent extends Model
                 (bool) $viewer?->isAdmin() => 'Remise confirmée par '.($this->actor?->name ?? 'le propriétaire'),
                 default => 'Le propriétaire a confirmé avoir récupéré son objet',
             },
+            // Cession : l'équipe voit les noms ; les deux propriétaires, chacun leur côté ; les autres, jamais un nom
+            DeclarationEventType::OwnershipTransferred => match (true) {
+                (bool) $viewer?->isAdmin() || (bool) $viewer?->isAuthority() => 'Cédé par '.($this->data['from_name'] ?? '?').' à '.($this->data['to_name'] ?? '?'),
+                $viewer && $viewer->id === ($this->data['to_user_id'] ?? null) => "Vous l'avez reçu en cession d'un précédent propriétaire",
+                $viewer && $viewer->id === ($this->data['from_user_id'] ?? null) => "Vous l'avez cédé à un nouveau propriétaire",
+                default => 'Cédé à un nouveau propriétaire',
+            },
             DeclarationEventType::EditedByAdmin => "Modifié par l'équipe GesKa".(empty($this->data['fields']) ? '' : ' ('.implode(', ', $this->data['fields']).')'),
             DeclarationEventType::RestitutionCancelled => "Restitution annulée par l'équipe GesKa".$this->reasonText(),
             DeclarationEventType::RestitutionClosedByAdmin => "Restitution clôturée par l'équipe GesKa".$this->reasonText(),
-            DeclarationEventType::RestitutionCompleted => 'Restitution terminée'.$this->counterpartText(),
+            DeclarationEventType::RestitutionCompleted => 'Restitution terminée'.$this->counterpartText($viewer),
             DeclarationEventType::Verified => 'Numéro vérifié par '
                 .(empty($this->data['anonymous']) ? 'un utilisateur de GesKa' : 'un visiteur non connecté')
                 .(empty($this->data['city']) ? '' : ' — depuis '.$this->data['city']),
@@ -82,10 +89,15 @@ class DeclarationEvent extends Model
      * " — objet rendu par Awa Traoré" sur l'historique d'une perte, " — objet rendu à
      * Awa Traoré" sur celui de l'objet trouvé. Le nom est inscrit à la fin de la
      * restitution ; pour les événements plus anciens, il est relu sur la restitution.
+     * Jamais pour qui n'était pas partie à cette déclaration : après une cession, le
+     * nouveau propriétaire voit l'historique de l'objet sans les noms (section 5 bis).
      */
-    private function counterpartText(): string
+    private function counterpartText(?User $viewer = null): string
     {
         $declaration = $this->declaration;
+        if ($viewer && ! $viewer->isAdmin() && $declaration->user_id !== $viewer->id) {
+            return '';
+        }
         $name = $this->data['with']
             ?? $declaration->restitution()?->otherSide($declaration)?->user?->name;
         if (! $name) {

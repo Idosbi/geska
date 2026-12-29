@@ -348,8 +348,15 @@
                                                 </button>
                                             </div>
                                         </li>
+                                        @if ($isMine)
+                                            {{-- Achat d'occasion : le vendeur cède sa fiche (section 5 bis) --}}
+                                            <li class="flex gap-2" x-show="conflict.state !== 'lost'" data-ask-transfer>
+                                                <span class="font-semibold">3.</span>
+                                                <span>Vous l'avez <strong>acheté ou reçu</strong> ? Demandez au vendeur de vous le céder depuis GesKa : sur sa fiche, « J'ai cédé cet objet ». Vous n'aurez plus qu'à accepter.</span>
+                                            </li>
+                                        @endif
                                         <li class="flex gap-2" x-show="conflict.state !== 'lost'">
-                                            <span class="font-semibold">3.</span>
+                                            <span class="font-semibold">{{ $isMine ? '4.' : '3.' }}</span>
                                             <span>Si cet appareil est bien le vôtre, <strong>adressez-vous à la police ou à la gendarmerie</strong> avec votre preuve d'achat : elles seules peuvent établir à qui il appartient.</span>
                                         </li>
                                     </ol>

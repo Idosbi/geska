@@ -186,6 +186,47 @@ Le compteur « Objets perdus » ne compte que les pertes en cours.
 
 ---
 
+## 5 bis. Céder un objet (vente, don)
+
+Décision du 29 décembre 2026. Un objet enregistré dans C'est à moi peut changer de
+propriétaire **sans perdre son historique** : on peut ainsi suivre la chaîne de possession
+d'un appareil.
+
+1. Sur sa fiche, le propriétaire clique **« J'ai cédé cet objet »** et indique l'**email ou
+   le téléphone du compte GesKa** du nouveau détenteur (compte citoyen obligatoire). Le
+   message de confirmation ne donne que son prénom et l'initiale de son nom (« Awa O. »).
+   Limite : 10 propositions par 10 minutes.
+2. Le nouveau détenteur est prévenu (cloche + canal choisi). Sur la page de la cession, il
+   vérifie l'objet et **son numéro** (*#06# pour un téléphone), puis **accepte** ou **refuse**.
+   Sans acceptation, rien ne change. Sans réponse sous `geska.transfer_days` jours (7), la
+   cession expire. Le propriétaire peut l'annuler tant qu'elle est en attente.
+3. À l'acceptation, **la même fiche** passe à son nom, avec tout son historique et une ligne
+   « Cédé ». La preuve de possession de l'ancien propriétaire (photo, description) est
+   retirée de la fiche et gardée pour l'équipe ; le nouveau détenteur peut joindre la sienne
+   (facultatif). L'ancien propriétaire est prévenu.
+4. **Impossible** pour un objet déclaré perdu ou en restitution, et une seule cession en
+   attente à la fois. Une pièce d'identité n'a pas de fiche, donc pas de cession.
+
+**Qui voit quoi**
+
+| | Nouveau détenteur | Ancien propriétaire | Admin, autorité |
+|---|---|---|---|
+| Historique de l'objet (événements, dates) | ✅ | jusqu'à la cession | ✅ |
+| Noms des anciens propriétaires, de ceux qui ont rendu l'objet | ❌ | — | ✅ (chaîne complète) |
+| Preuve de possession de l'ancien propriétaire | ❌ | — | ✅ (admin) |
+| Nom du nouveau détenteur | — | ❌ (« Objets cédés » : objet, numéro, date) | ✅ |
+
+- L'ancien propriétaire garde, dans C'est à moi, un bloc **« Objets cédés »** en lecture
+  seule (trace en cas de litige). Ses anciennes pertes de l'objet restent les siennes : elles
+  repassent dans ses « Pertes clôturées » et ne mènent plus à la fiche.
+- « Je l'ai perdu » par le nouveau détenteur crée **sa** perte ; il ne rouvre jamais une perte
+  de l'ancien propriétaire.
+- Un acheteur qui tente d'enregistrer un numéro déjà enregistré par un autre est invité à
+  **demander la cession au vendeur** (section 8).
+- Modèle : table `ownership_transfers` (`App\Services\OwnershipTransferService`).
+
+---
+
 ## 6. Rapprochement perdu ↔ trouvé
 
 - **Dans les deux sens** (nouveau en Laravel) : à la création d'un objet trouvé on
@@ -333,6 +374,8 @@ validation (décision du 1er octobre 2026).
 | Rappel « Avez-vous récupéré votre objet ? » (3 puis 7 jours après le lancement d'une restitution) | propriétaire de la perte | la page détails de sa perte |
 | Objet consulté après vérification (anonyme, 1 fois / 24 h / consultant) | déclarant | la page détails |
 | Restitution lancée | trouveur | la page détails de l'objet trouvé |
+| Objet cédé (section 5 bis) | nouveau détenteur | la page de la cession (accepter ou refuser) |
+| Cession acceptée ou refusée | ancien propriétaire | C'est à moi (« Objets cédés ») ou la fiche |
 | Restitution terminée | les deux parties | propriétaire : C'est à moi, ou le formulaire « Enregistrer dans C'est à moi » (pièce d'identité : Objets perdus) ; trouveur : Objets restitués |
 
 - La **cloche** du tableau de bord reçoit toujours tout (badge non lus, « Tout marquer
