@@ -145,7 +145,7 @@ final class Inbox
             'RestitutionReminder' => 'clock',
             // Objet perdu ou volé vérifié : alerte urgente
             'ObjectConsulted' => empty($notification->data['urgent']) ? 'eye' : 'siren',
-            'OfficialTheftReported' => 'siren',
+            'OfficialTheftReported', 'RegisteredObjectFound' => 'siren',
             'ContactMessageReceived' => 'mail',
             'AccountDeletionRefused' => 'user-x',
             'DeclarationModerated' => 'shield-alert',

@@ -37,6 +37,9 @@
                 {{-- Autorité : la déclaration trouvée et son déclarant (section 9) --}}
                 @if ($result->declaration && $user->isAuthority())
                     <x-verification-details :declaration="$result->declaration" />
+                    @if ($result->hasRegisteredOwner())
+                        <x-verification-details :declaration="$result->ownerRecord" />
+                    @endif
                 @endif
             </x-verification-result>
         @endif

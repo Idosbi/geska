@@ -30,18 +30,29 @@ final class ObjectConsultation
 
     public function afterVerification(?User $viewer, VerificationResult $result, string $ip): void
     {
-        $declaration = $result->declaration;
-        if (! $declaration || $viewer?->isAuthority() || $declaration->user_id === $viewer?->id) {
+        if ($viewer?->isAuthority()) {
             return;
         }
 
+        // Objet déclaré trouvé mais enregistré par un autre compte : sa fiche garde aussi
+        // la trace de la vérification, et c'est à ce propriétaire qu'on peut écrire
+        foreach (array_filter([$result->declaration, $result->ownerRecord]) as $declaration) {
+            if ($declaration->user_id !== $viewer?->id) {
+                if ($declaration->is($result->contactDeclaration())) {
+                    $this->allowContact($viewer, $declaration);
+                }
+                $this->record($viewer, $declaration, $ip);
+            }
+        }
+    }
+
+    private function allowContact(?User $viewer, Declaration $declaration): void
+    {
         $key = self::sessionKey($viewer);
         $ids = session($key, []);
         if (! in_array($declaration->id, $ids, true)) {
             session()->put($key, [...$ids, $declaration->id]);
         }
-
-        $this->record($viewer, $declaration, $ip);
     }
 
     /** A vérifié le numéro exact de cet objet : peut laisser un message à son déclarant */
