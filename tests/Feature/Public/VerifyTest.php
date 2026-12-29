@@ -60,3 +60,21 @@ test('au-delà de 20 vérifications par minute, la page refuse', function () {
 
     $this->get(verifyUrl('356938035643809'))->assertStatus(429);
 });
+
+test("la vue d'ensemble (citoyen, autorité) partage la limite de /verifier ; l'afficher sans numéro ne compte pas", function (string $role, string $home) {
+    $user = $role === 'authority' ? User::factory()->authority()->create() : User::factory()->create();
+    $this->actingAs($user);
+    $check = ['category' => 'phone', 'identifier' => '356938035643809'];
+
+    foreach (range(1, 25) as $i) {
+        $this->get(route($home))->assertOk();
+    }
+    foreach (range(1, 10) as $i) {
+        $this->get(route($home, $check))->assertOk();
+        $this->get(route('verify', $check))->assertOk();
+    }
+
+    $this->get(route($home, $check))->assertStatus(429);
+    $this->get(route('verify', $check))->assertStatus(429);
+    $this->get(route($home))->assertOk(); // son espace reste accessible
+})->with([['citizen', 'citizen.home'], ['authority', 'authority.home']]);

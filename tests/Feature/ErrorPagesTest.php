@@ -64,11 +64,12 @@ test('403 : lien de conversation sans signature valide', function () {
 });
 
 test('429 : limite de vérifications atteinte, avec le délai avant de réessayer', function () {
+    $check = '/verifier?category=phone&identifier=356938035643809';
     foreach (range(1, 20) as $attempt) {
-        $this->get('/verifier')->assertOk();
+        $this->get($check)->assertOk();
     }
 
-    $html = $this->get('/verifier')->assertTooManyRequests()
+    $html = $this->get($check)->assertTooManyRequests()
         ->assertSee('data-error="429"', false)
         ->assertSee('Trop de tentatives')
         ->getContent();

@@ -315,3 +315,41 @@ describe("Je l'ai retrouvé quand quelqu'un l'a déclaré trouvé", function () 
             ->assertDontSee('data-recover', false);
     });
 });
+
+describe("suppression d'une perte liée à une fiche C'est à moi", function () {
+    beforeEach(function () {
+        $this->record = Declaration::factory()->mine()->phone()->for($this->owner)->create(['title' => 'Tecno Camon']);
+        loseAgain($this->record)->assertSessionHasNoErrors();
+        $this->loss = $this->record->lossDeclarations()->sole();
+    });
+
+    test("par son auteur : la fiche redevient « À moi » et peut être redéclarée perdue", function () {
+        expect($this->record->fresh()->status)->toBe(DeclarationStatus::Lost);
+
+        $this->actingAs($this->owner)->delete(route('citizen.declarations.destroy', $this->loss))->assertRedirect();
+
+        expect($this->record->fresh()->status)->toBe(DeclarationStatus::Owned);
+        $this->get('/citoyen/c-est-a-moi')->assertSee('Tecno Camon');
+        loseAgain($this->record)->assertSessionHasNoErrors();
+        expect($this->record->fresh()->status)->toBe(DeclarationStatus::Lost);
+    });
+
+    test("par l'équipe : la fiche redevient « À moi », puis « perdue » si la perte est restaurée", function () {
+        $this->actingAs(User::factory()->admin()->create());
+
+        $this->delete(route('admin.declarations.destroy', $this->loss), ['reason' => 'Déclaration en double'])->assertSessionHasNoErrors();
+        expect($this->record->fresh()->status)->toBe(DeclarationStatus::Owned);
+
+        $this->post(route('admin.trash.restore', $this->loss))->assertSessionHasNoErrors();
+        expect($this->record->fresh()->status)->toBe(DeclarationStatus::Lost);
+    });
+
+    test("vider la corbeille d'une ancienne perte ne touche pas à une fiche reperdue depuis", function () {
+        $this->loss->delete();
+        loseAgain($this->record->fresh())->assertSessionHasNoErrors();
+
+        $this->loss->forceDelete();
+
+        expect($this->record->fresh()->status)->toBe(DeclarationStatus::Lost);
+    });
+});

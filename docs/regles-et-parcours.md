@@ -127,6 +127,8 @@ Les anciennes valeurs de la maquette `verify`, `flagged`, `safe` ne sont pas rep
   sans raison.
 - Interdit pendant une restitution, et pour une fiche « C'est à moi » dont l'objet est
   actuellement déclaré perdu.
+- Supprimer une perte en cours (par son auteur ou par l'équipe) remet sa fiche « C'est à
+  moi » à « À moi » ; la restaurer depuis la corbeille la repasse à « Perdu ».
 - Une photo partagée (perte déclarée depuis une fiche) n'est effacée du disque que
   lorsque plus aucune déclaration ne l'utilise.
 
@@ -237,11 +239,20 @@ validation (décision du 1er octobre 2026).
 |---|---|---|---|
 | Déclaré **perdu** | 🔴 « Objet non recommandé » — déclaré perdu ou volé (ville, date) | « Pièce déclarée perdue » | « Déclaré perdu par X » + déclaration et coordonnées |
 | Déclaré **trouvé** | 🟢 « Quelqu'un a déclaré avoir trouvé cet objet » (ville, date) — jamais « non recommandé » | « Pièce déclarée trouvée » | « Déclaré trouvé par X » + détails |
+| Déclaré **trouvé**, mais fiche C'est à moi d'un autre | 🟠 « Déclaré trouvé, mais un propriétaire est enregistré » — ne pas l'acheter | — | « Déclaré trouvé par X » + détails des deux déclarations |
 | Fiche C'est à moi d'un autre | 🔴 « Objet non recommandé » — a déjà un propriétaire | — | « Enregistré par X » + détails |
 | Ma propre fiche C'est à moi | 🔵 « Cet objet vous appartient » | — | — |
 | Aucune déclaration | ⚫ « Objet inconnu » | « Pièce inconnue » | idem |
 
 - Un signalement perdu/volé l'emporte toujours sur une fiche C'est à moi.
+- Une **perte en cours l'emporte aussi sur un objet trouvé**, même déclaré après elle
+  (décision du 29 décembre 2026) : déclarer « trouvé » un objet volé ne doit pas le faire
+  passer au vert. Seul l'auteur de la perte voit « Quelqu'un a déclaré avoir trouvé cet objet ».
+- **Déclaré trouvé alors qu'un autre compte l'a enregistré** dans C'est à moi, sans perte
+  déclarée (décision du 29 décembre 2026) : avertissement orange. Le message va au
+  **propriétaire enregistré**, pas à celui qui dit avoir trouvé l'objet. Ce propriétaire est
+  alerté dès la déclaration (`RegisteredObjectFound`) : « Je l'ai perdu » sur sa fiche lance
+  le rapprochement. S'il vérifie lui-même le numéro, il voit le résultat vert habituel.
 - **Objet de quelqu'un d'autre** (citoyen ou visiteur) : bouton **« Laisser un message »**
   directement dans le résultat (un visiteur donne son nom et son email), fiche C'est à moi
   comprise. C'est **le seul moyen** d'écrire à un déclarant (il n'y a plus de page
@@ -329,6 +340,7 @@ validation (décision du 1er octobre 2026).
 | Événement | Destinataire | Lien |
 |---|---|---|
 | Correspondance trouvée | propriétaire de la perte | la page détails de sa perte |
+| Objet enregistré (C'est à moi) déclaré trouvé par un autre (alerte urgente) | propriétaire de la fiche | la page détails de sa fiche |
 | Message reçu dans une conversation (« Contacter », ou réponse) | l'autre participant | la conversation, dans la boîte de réception |
 | Rappel « Avez-vous récupéré votre objet ? » (3 puis 7 jours après le lancement d'une restitution) | propriétaire de la perte | la page détails de sa perte |
 | Objet consulté après vérification (anonyme, 1 fois / 24 h / consultant) | déclarant | la page détails |
@@ -413,7 +425,7 @@ profil, Modifier mon profil, Nouvelle déclaration, rubriques de Paramètres.
 | Page | Contenu |
 |---|---|
 | Accueil `/` | hero avec vérification rapide, aide IMEI / MAC, chiffres réels (objets déclarés, restitués, citoyens, villes), 3 derniers avis publiés (prénom + initiale), appel à l'action |
-| Vérifier `/verifier` | numéro exact, aucune donnée du déclarant ; 20 vérifications par minute |
+| Vérifier `/verifier` | numéro exact, aucune donnée du déclarant ; 20 vérifications par minute, compteur commun avec la vue d'ensemble des espaces |
 | ~~Parcourir~~ | **retirée** (décision du 10 octobre 2026) : aucune liste publique d'objets, `/parcourir` répond 404 ; on ne trouve un objet que par son numéro exact |
 | « Laisser un message » | depuis le résultat de Vérifier (ou le formulaire de déclaration, numéro revendiqué), **seulement après avoir vérifié le numéro exact** — sinon 404 ; visiteur : nom + email ; connecté : ceux du compte ; message dans les Messages du déclarant ; jamais sa propre déclaration ; 5 messages / 10 min (`POST /declarations/{id}/contacter`) |
 | FAQ `/faq` | même liste que « Aide et support » (`App\Support\Faq`) |

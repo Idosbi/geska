@@ -20,16 +20,23 @@
                     {{-- Autorité : la déclaration trouvée et son déclarant (section 9) --}}
                     @if ($result->declaration && auth()->user()?->isAuthority())
                         <x-verification-details :declaration="$result->declaration" />
+                        @if ($result->hasRegisteredOwner())
+                            <x-verification-details :declaration="$result->ownerRecord" />
+                        @endif
                     @endif
                 </x-verification-result>
             @endif
         </section>
 
         {{-- Ce que signifie chaque résultat --}}
-        <section class="mt-8 grid sm:grid-cols-3 gap-4 text-sm">
+        <section class="mt-8 grid sm:grid-cols-2 gap-4 text-sm">
             <div class="bg-white rounded-2xl shadow p-5">
                 <p class="font-semibold text-red-700 flex items-center gap-2 mb-1"><x-lucide name="triangle-alert" class="w-4 h-4" /> Non recommandé</p>
                 <p class="text-gray-600">Déclaré perdu ou volé, ou déjà enregistré par son propriétaire. Ne l'achetez pas.</p>
+            </div>
+            <div class="bg-white rounded-2xl shadow p-5">
+                <p class="font-semibold text-amber-700 flex items-center gap-2 mb-1"><x-lucide name="triangle-alert" class="w-4 h-4" /> Trouvé, mais enregistré</p>
+                <p class="text-gray-600">Déclaré trouvé alors qu'un propriétaire l'a enregistré. Ne l'achetez pas : prévenez son propriétaire.</p>
             </div>
             <div class="bg-white rounded-2xl shadow p-5">
                 <p class="font-semibold text-gray-700 flex items-center gap-2 mb-1"><x-lucide name="search" class="w-4 h-4" /> Inconnu</p>

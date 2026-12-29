@@ -100,3 +100,24 @@ test("pièce d'identité : déclarée ou inconnue, sans notion d'objet recommand
         ->and($declared->color())->toBe('amber')
         ->and($unknown->title())->toBe('Pièce inconnue');
 });
+
+test("une perte en cours l'emporte sur un objet trouvé déclaré après elle", function (DeclarationStatus $lossStatus) {
+    $loss = withStatus(Declaration::factory()->lost()->phone()->create(['identifier' => '356938035643809', 'created_at' => now()->subDay()]), $lossStatus);
+    $found = Declaration::factory()->found()->phone()->create(['identifier' => '356938035643809']);
+
+    // Visiteur, tiers, et celui qui l'a déclaré trouvé : toujours « non recommandé »
+    foreach ([null, User::factory()->create(), $found->user] as $viewer) {
+        $result = $this->verification->verify(Category::Phone, '356938035643809', $viewer);
+
+        expect($result->declaration->id)->toBe($loss->id)
+            ->and($result->title())->toBe('Objet non recommandé')
+            ->and($result->color())->toBe('red');
+    }
+})->with([DeclarationStatus::Searching, DeclarationStatus::InProgress]);
+
+test("l'auteur de la perte voit que quelqu'un a trouvé son objet, quel que soit l'ordre", function (int $lossAgeInDays) {
+    $loss = Declaration::factory()->lost()->phone()->create(['identifier' => '356938035643809', 'created_at' => now()->subDays($lossAgeInDays)]);
+    $found = Declaration::factory()->found()->phone()->create(['identifier' => '356938035643809', 'created_at' => now()->subDays(2)]);
+
+    expect($this->verification->verify(Category::Phone, '356938035643809', $loss->user)->declaration->id)->toBe($found->id);
+})->with([1, 3]);

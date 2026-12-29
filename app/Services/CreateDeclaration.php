@@ -11,6 +11,7 @@ use App\Models\AdminAction;
 use App\Models\Declaration;
 use App\Models\User;
 use App\Notifications\OfficialTheftReported;
+use App\Notifications\RegisteredObjectFound;
 use App\Support\Identifier;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -92,6 +93,7 @@ final class CreateDeclaration
 
         $this->matchFinder->findAndNotify($declaration);
         $this->withdrawRecords($declaration);
+        $this->alertRegisteredOwner($declaration);
 
         return $declaration;
     }
@@ -125,6 +127,23 @@ final class CreateDeclaration
                 AdminAction::record('declaration.official_theft', "« {$record->title} » (n° {$record->id}) de {$record->user->name}", "Déclaré volé par {$authority->name} — signalement n° {$official->id}");
                 $record->user->notify(new OfficialTheftReported($record, $authority));
             });
+    }
+
+    /**
+     * Objet déclaré trouvé alors qu'un autre compte l'a enregistré dans "C'est à moi" sans
+     * le déclarer perdu (section 8) : son propriétaire est prévenu. S'il l'a déjà déclaré
+     * perdu, c'est le rapprochement qui l'a prévenu ; un compte suspendu ne l'est jamais.
+     */
+    private function alertRegisteredOwner(Declaration $found): void
+    {
+        if ($found->type !== DeclarationType::Found || ! $found->identifier) {
+            return;
+        }
+
+        $record = Declaration::recordOfAnother($found->category, $found->identifier, $found->user);
+        if ($record?->status === DeclarationStatus::Owned && ! $record->user->isSuspended()) {
+            $record->user->notify(new RegisteredObjectFound($record, $found));
+        }
     }
 
     private function ownedRecord(User $user, Category $category, ?string $identifier): ?Declaration

@@ -41,8 +41,8 @@ use Illuminate\Support\Facades\Route;
 
 // Site public (docs/regles-et-parcours.md, section 13)
 Route::get('/', HomeController::class)->name('home');
-// 20 vérifications par minute : on ne doit pas pouvoir énumérer les numéros
-Route::get('/verifier', VerifyController::class)->middleware('throttle:20,1,verify')->name('verify');
+// 20 vérifications par minute (AppServiceProvider) : on ne doit pas pouvoir énumérer les numéros
+Route::get('/verifier', VerifyController::class)->middleware('throttle:verify')->name('verify');
 // « Laisser un message » au déclarant, après avoir vérifié le numéro exact de son objet.
 // 5 messages par 10 minutes : on ne doit pas pouvoir spammer les déclarants
 Route::post('/declarations/{declaration}/contacter', DeclarantContactController::class)->middleware('throttle:5,10,contact-declarant')->name('declarations.contact');
@@ -72,7 +72,8 @@ Route::middleware('auth')->group(function () {
 | /autorite (authority.*) ; les liens des vues passent par space_route().
 */
 $sharedSpaceRoutes = function () {
-    Route::get('/', OverviewController::class)->name('home');
+    // La vue d'ensemble vérifie aussi un numéro : même limite que /verifier
+    Route::get('/', OverviewController::class)->middleware('throttle:verify')->name('home');
 
     // Listes en cartes (une route par liste, même contrôleur)
     Route::get('objets-perdus', [DeclarationController::class, 'index'])->defaults('list', 'lost')->name('lost');

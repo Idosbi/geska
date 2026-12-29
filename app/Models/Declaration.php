@@ -99,6 +99,26 @@ class Declaration extends Model
                 Storage::disk('public')->delete($declaration->photo_path);
             }
         });
+
+        // Perte supprimée (par son auteur ou par l'équipe) ou restaurée : le statut de
+        // sa fiche "C'est à moi" suit, sinon elle resterait bloquée sur "perdu"
+        static::deleted(fn (Declaration $declaration) => $declaration->syncRecordStatus());
+        static::restored(fn (Declaration $declaration) => $declaration->syncRecordStatus());
+    }
+
+    /**
+     * Statut de la fiche "C'est à moi" de cette perte : "perdu" tant qu'il lui reste
+     * une perte en cours, sinon "à moi" (docs/regles-et-parcours.md, section 5).
+     */
+    private function syncRecordStatus(): void
+    {
+        $record = $this->type === DeclarationType::Lost
+            ? $this->mineDeclaration()->withTrashed()->first()
+            : null;
+
+        $record?->forceFill([
+            'status' => $record->lossDeclarations()->activeLoss()->exists() ? DeclarationStatus::Lost : DeclarationStatus::Owned,
+        ])->save();
     }
 
     /**

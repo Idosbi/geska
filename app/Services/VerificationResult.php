@@ -11,7 +11,8 @@ use App\Models\User;
  * Résultat d'une vérification, avec les textes à afficher selon la situation et
  * celui qui vérifie (docs/regles-et-parcours.md, section 8) :
  * - objet déclaré TROUVÉ : « quelqu'un a déclaré l'avoir trouvé » (c'est peut-être
- *   le propriétaire qui cherche : jamais « non recommandé ») ;
+ *   le propriétaire qui cherche : jamais « non recommandé ») ; si un autre compte l'a
+ *   enregistré dans "C'est à moi", avertissement orange et message à ce propriétaire ;
  * - objet déclaré PERDU, ou enregistré par quelqu'un d'autre : « non recommandé » ;
  * - autorité : pas de « non recommandé », mais qui l'a déclaré.
  * Une pièce d'identité n'a pas de notion d'achat : « déclarée perdue / trouvée ».
@@ -23,6 +24,8 @@ final class VerificationResult
         public readonly Category $category,
         public readonly ?Declaration $declaration = null,
         public readonly ?User $viewer = null,
+        /** Objet déclaré trouvé : fiche "C'est à moi" de son propriétaire enregistré, s'il y en a un */
+        public readonly ?Declaration $ownerRecord = null,
     ) {
     }
 
@@ -43,13 +46,28 @@ final class VerificationResult
         return $this->declaration?->type === DeclarationType::Found;
     }
 
+    /** Déclaré trouvé, alors qu'un propriétaire est enregistré : avertissement orange */
+    public function hasRegisteredOwner(): bool
+    {
+        return $this->ownerRecord !== null;
+    }
+
+    /**
+     * Déclaration dont on peut contacter l'auteur. Avec un propriétaire enregistré, c'est
+     * lui : celui qui dit avoir trouvé l'objet est peut-être celui qui l'a volé.
+     */
+    public function contactDeclaration(): ?Declaration
+    {
+        return $this->ownerRecord ?? $this->declaration;
+    }
+
     /** Couleur Tailwind du résultat : red, green, blue, amber ou gray */
     public function color(): string
     {
         return match (true) {
             ! $this->isMatch() => 'gray',
             $this->outcome === VerificationOutcome::Owner => 'blue',
-            $this->viewer?->isAuthority() || $this->category === Category::IdDocument => 'amber',
+            $this->viewer?->isAuthority() || $this->category === Category::IdDocument || $this->hasRegisteredOwner() => 'amber',
             $this->isFound() => 'green',
             default => 'red',
         };
@@ -61,7 +79,11 @@ final class VerificationResult
             'red' => 'triangle-alert',
             'green' => 'hand-helping',
             'blue' => 'user-check',
-            'amber' => $this->category === Category::IdDocument ? 'id-card' : 'shield-check',
+            'amber' => match (true) {
+                $this->category === Category::IdDocument => 'id-card',
+                $this->hasRegisteredOwner() => 'triangle-alert',
+                default => 'shield-check',
+            },
             default => 'search',
         };
     }
@@ -105,6 +127,7 @@ final class VerificationResult
 
         return match (true) {
             $isDocument => $this->isFound() ? 'Pièce déclarée trouvée' : 'Pièce déclarée perdue',
+            $this->hasRegisteredOwner() => 'Déclaré trouvé, mais un propriétaire est enregistré',
             $this->isFound() => "Quelqu'un a déclaré avoir trouvé cet objet",
             default => 'Objet non recommandé',
         };
@@ -126,6 +149,10 @@ final class VerificationResult
 
         return match (true) {
             $d->type === DeclarationType::Mine => 'Cet objet a déjà un propriétaire enregistré dans notre base de données.',
+            $this->hasRegisteredOwner() => 'Déclaré trouvé'.($where ? ' à '.$where : '').'. '
+                .($this->viewer?->isAuthority()
+                    ? 'Cet objet est aussi enregistré comme la propriété de '.$this->ownerRecord->user->name.'.'
+                    : "Cet objet appartient à quelqu'un d'autre dans notre base de données : ne l'achetez pas et prévenez son propriétaire."),
             $this->isFound() => 'Déclaré trouvé'.($where ? ' à '.$where : '').". Si c'est le vôtre, laissez un message à la personne qui l'a trouvé.",
             // Signalé par une autorité : le nom du service donne son poids au signalement
             default => 'Déclaré perdu ou volé'.($where ? ' à '.$where : '').'.'
